@@ -1,0 +1,60 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090817">
+  <title>Admin Login | Galaxy Control Center</title>
+  <link rel="stylesheet" href="public/css/global.css">
+  <link rel="stylesheet" href="public/css/login.css">
+</head>
+<body>
+
+  <main class="login-container">
+    <a href="index.html" class="back-link">← Back to Home</a>
+
+    <section class="login-card">
+      <div class="login-logo">✦ GALAXY</div>
+      <div class="badge">SECURE ADMINISTRATION</div>
+
+      <h1>Welcome Back</h1>
+      <p>Sign in to Galaxy Control Center.</p>
+
+      <form id="adminLoginForm">
+        <label for="email">Administrator Email</label>
+        <input
+          type="email"
+          id="email"
+          placeholder="admin@galaxy.com"
+          autocomplete="username"
+          required
+        >
+
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required
+        >
+
+        <button type="submit" id="loginButton">
+          Sign In →
+        </button>
+
+        <p id="loginMessage" role="status"></p>
+      </form>
+
+      <div class="security-note">
+        🔒 Protected Galaxy Administration Portal
+      </div>
+    </section>
+
+    <footer>Galaxy Control Center · 2026</footer>
+  </main>
+
+  <script src="public/js/auth.js"></script>
+</body>
+</html>
