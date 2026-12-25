@@ -34,8 +34,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || "Authentication failed.");
-      }
+  throw new Error(
+    result.error || result.message || "Authentication failed."
+  );
+}
 
       if (result.requiresTwoFactor) {
         message.textContent = "Two-factor verification required.";
