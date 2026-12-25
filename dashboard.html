@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090817">
+
+  <title>Dashboard | Galaxy Control Center</title>
+
+  <link rel="stylesheet" href="public/css/global.css">
+  <link rel="stylesheet" href="public/css/dashboard.css">
+</head>
+
+<body class="admin-body">
+
+  <aside class="sidebar" id="sidebar">
+
+    <div class="sidebar-brand">
+      <span>✦</span> GALAXY
+      <small>CONTROL CENTER</small>
+    </div>
+
+    <nav>
+      <p class="nav-label">MAIN MENU</p>
+
+      <a href="dashboard.html" class="nav-link active">◈ Overview</a>
+      <a href="#users" class="nav-link">♙ User Management</a>
+      <a href="#videos" class="nav-link">▶ Video Management</a>
+      <a href="#reports" class="nav-link">⚑ Reports Centre</a>
+
+      <p class="nav-label">BUSINESS</p>
+
+      <a href="#payments" class="nav-link">▤ Financial Centre</a>
+      <a href="#subscriptions" class="nav-link">◇ Subscriptions</a>
+      <a href="#analytics" class="nav-link">▥ Analytics</a>
+
+      <p class="nav-label">ADMINISTRATION</p>
+
+      <a href="#admins" class="nav-link">♙ Admin Management</a>
+      <a href="#security" class="nav-link">⬡ Security Centre</a>
+      <a href="#settings" class="nav-link">⚙ Platform Settings</a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="admin-identity">
+        <div class="admin-avatar">SA</div>
+        <div>
+          <strong>Super Admin</strong>
+          <small>Platform Administrator</small>
+        </div>
+      </div>
+
+      <button id="logoutButton" class="logout-button">
+        ↪ Sign Out
+      </button>
+    </div>
+
+  </aside>
+
+  <main class="main-content">
+
+    <header class="topbar">
+      <button id="menuButton" aria-label="Toggle navigation">☰</button>
+
+      <div>
+        <h2>Overview</h2>
+        <p>Galaxy Platform Administration</p>
+      </div>
+
+      <div class="topbar-right">
+        <span class="status-indicator">● Admin Portal</span>
+      </div>
+    </header>
+
+    <section class="dashboard-content">
+
+      <div class="welcome-banner">
+        <div>
+          <span>GALAXY ECOSYSTEM</span>
+          <h1>Welcome to Control Center</h1>
+          <p>Your central platform management workspace.</p>
+        </div>
+        <div class="welcome-symbol">✦</div>
+      </div>
+
+      <div class="section-heading">
+        <h2>Platform Overview</h2>
+        <span>Live data will appear after API integration</span>
+      </div>
+
+      <div class="stats-grid">
+
+        <article class="stat-card">
+          <span>Total Users</span>
+          <h3 id="totalUsers">—</h3>
+          <small>Registered accounts</small>
+        </article>
+
+        <article class="stat-card">
+          <span>Total Videos</span>
+          <h3 id="totalVideos">—</h3>
+          <small>Platform videos</small>
+        </article>
+
+        <article class="stat-card">
+          <span>Active Users</span>
+          <h3 id="activeUsers">—</h3>
+          <small>Currently active</small>
+        </article>
+
+        <article class="stat-card">
+          <span>Total Revenue</span>
+          <h3 id="totalRevenue">—</h3>
+          <small>Verified transactions</small>
+        </article>
+
+      </div>
+
+      <div class="dashboard-panels">
+
+        <section class="panel">
+          <h2>Platform Activity</h2>
+          <div id="activityList">
+            <p class="empty-state">
+              Activity information will appear here.
+            </p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>System Status</h2>
+          <div class="system-item">
+            <span>Admin Dashboard</span>
+            <strong>Interface ready</strong>
+          </div>
+          <div class="system-item">
+            <span>Galaxy API</span>
+            <strong>Integration pending</strong>
+          </div>
+          <div class="system-item">
+            <span>Database</span>
+            <strong>Integration pending</strong>
+          </div>
+        </section>
+
+      </div>
+
+      <footer class="dashboard-footer">
+        Galaxy Control Center © 2026
+      </footer>
+
+    </section>
+  </main>
+
+  <script src="public/js/api.js"></script>
+  <script src="public/js/dashboard.js"></script>
+
+</body>
+</html>
