@@ -71,7 +71,11 @@ if (Array.isArray(rows)) {
 
     if (Number.isNaN(date.getTime())) return;
 
-    const key = date.toISOString().slice(0, 10);
+    const key = [
+  date.getFullYear(),
+  String(date.getMonth() + 1).padStart(2, "0"),
+  String(date.getDate()).padStart(2, "0")
+].join("-");
     const value = Number(row.total);
 
     points.set(key, Number.isFinite(value) ? value : 0);
