@@ -9,6 +9,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function showError(message) {
     document.body.style.visibility = "visible";
+window.dispatchEvent(new Event("galaxy:admin-ready"));
 
     const content = document.querySelector(".dashboard-content");
 
