@@ -5,7 +5,9 @@ GALAXY ANALYTICS CENTRE
 (() => {
 "use strict";
 
-const API = window.GalaxyAdminAPI;
+const API = typeof GalaxyAdminAPI !== "undefined"
+  ? GalaxyAdminAPI
+  : null;
 
 const elements = {
 range: document.getElementById("analyticsRange"),
