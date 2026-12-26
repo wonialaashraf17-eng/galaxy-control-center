@@ -372,6 +372,10 @@ resizeTimer = setTimeout(() => {
 
 });
 
-loadAnalytics();
+window.addEventListener(
+  "galaxy:admin-ready",
+  loadAnalytics,
+  { once: true }
+);
 
 })();
