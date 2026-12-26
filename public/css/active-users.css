@@ -1,0 +1,201 @@
+/* =====================================
+   GALAXY ACTIVE USERS
+===================================== */
+
+.active-users-section {
+  margin-top: 30px;
+}
+
+.active-users-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 24px;
+}
+
+.active-users-heading h2 {
+  margin: 0 0 7px;
+}
+
+.active-users-heading p {
+  color: #a6a2bb;
+  margin: 0;
+}
+
+.refresh-button,
+.users-pagination button {
+  background: linear-gradient(135deg, #7954e8, #a34de0);
+  border: none;
+  color: white;
+  padding: 11px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.refresh-button:hover,
+.users-pagination button:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.active-users-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.active-summary-card {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(173, 135, 255, 0.17);
+  border-radius: 16px;
+  padding: 22px;
+}
+
+.active-summary-card span {
+  color: #aaa5c0;
+  font-size: 14px;
+}
+
+.active-summary-card h3 {
+  font-size: 30px;
+  margin: 12px 0 6px;
+  color: #ffffff;
+}
+
+.active-summary-card small {
+  color: #9690ad;
+}
+
+.users-toolbar {
+  margin-bottom: 18px;
+}
+
+.users-toolbar input {
+  width: 100%;
+  max-width: 480px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(173, 135, 255, 0.2);
+  border-radius: 11px;
+  color: #ffffff;
+  outline: none;
+  font-size: 14px;
+}
+
+.users-toolbar input:focus {
+  border-color: #a16aff;
+  box-shadow: 0 0 0 3px rgba(161, 106, 255, 0.12);
+}
+
+.users-toolbar input::placeholder {
+  color: #858099;
+}
+
+.users-message {
+  color: #aaa5c0;
+  font-size: 14px;
+  margin: 15px 0;
+}
+
+.users-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(173, 135, 255, 0.14);
+  border-radius: 15px;
+}
+
+.users-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.users-table th,
+.users-table td {
+  padding: 17px 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+}
+
+.users-table th {
+  color: #a99bcf;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.users-table td {
+  color: #e5e1f0;
+}
+
+.users-table tbody tr:hover {
+  background: rgba(151, 105, 255, 0.055);
+}
+
+.user-name {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.user-status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: rgba(53, 211, 145, 0.12);
+  color: #54dfa6;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.view-user-button {
+  padding: 8px 13px;
+  border: 1px solid rgba(161, 106, 255, 0.4);
+  background: rgba(161, 106, 255, 0.1);
+  color: #c9aaff;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.view-user-button:hover {
+  background: rgba(161, 106, 255, 0.2);
+}
+
+.users-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 25px 0;
+}
+
+.users-pagination span {
+  color: #aaa5c0;
+  font-size: 13px;
+}
+
+.users-pagination button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 650px) {
+  .active-users-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .active-users-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .users-pagination {
+    gap: 10px;
+  }
+
+  .users-pagination button {
+    padding: 10px 12px;
+  }
+}
