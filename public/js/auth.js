@@ -1,5 +1,4 @@
 
-const GALAXY_ADMIN_API = "https://galaxy-i262.onrender.com";
 
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("adminLoginForm");
@@ -19,25 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
     button.textContent = "Signing in...";
 
     try {
-      const response = await fetch(
-        `${GALAXY_ADMIN_API}/api/admin/auth/login`,
-        {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ email, password })
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-  throw new Error(
-    result.error || result.message || "Authentication failed."
-  );
-}
+      const result = await GalaxyAdminAPI.login(email, password);
 
       if (result.requiresTwoFactor) {
         message.textContent = "Two-factor verification required.";
@@ -48,10 +29,17 @@ document.addEventListener("DOMContentLoaded", () => {
         throw new Error("Administrator access was not confirmed.");
       }
 
+      GalaxyAdminAPI.setToken(result.token || "");
       window.location.href = "dashboard.html";
 
     } catch (error) {
-      message.textContent = error.message;
+      if (error.status === 429) {
+        message.textContent = "Too many attempts. Wait 15 minutes, then try again.";
+      } else if (error instanceof TypeError) {
+        message.textContent = "Can't reach Galaxy. Check your connection — the server may be waking up, so try again in 30 seconds.";
+      } else {
+        message.textContent = error.message || "Authentication failed.";
+      }
     } finally {
       button.disabled = false;
       button.textContent = "Sign In →";
