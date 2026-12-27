@@ -149,5 +149,20 @@
 
 </section>
 
-  </main>  <script src="public/js/api.js"></script>  <script src="public/js/active-users.js?v=3"></script></body>
+  </main>  <script src="public/js/api.js?v=3"></script>
+
+<script>
+  window.addEventListener("error", function(event) {
+    console.error("Galaxy page error:", event.message);
+  });
+
+  window.addEventListener("DOMContentLoaded", function() {
+    document.getElementById("usersMessage").textContent =
+      typeof window.GalaxyAdminAPI !== "undefined"
+        ? "API script loaded. Checking administrator session..."
+        : "ERROR: GalaxyAdminAPI is not loading.";
+  });
+</script>
+
+<script src="public/js/active-users.js?v=4"></script></body>
 </html>
