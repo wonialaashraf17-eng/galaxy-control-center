@@ -26,6 +26,8 @@ const Console = (() => {
     advertising_manager: "Advertising Manager", finance_manager: "Finance Manager", support_agent: "Support Agent",
     support: "Support (legacy)", technical_admin: "Technical Administrator", security_admin: "Security Administrator", analyst: "Analyst"
   };
+{ route: "active-users", label: "Active Users", icon: "●", permission: "users.read", href: "active-users.html" },
+
   const roleName = (role) => ROLE_NAMES[role] || UI.words(role);
 
   function register(name, view) { views[name] = view; }
