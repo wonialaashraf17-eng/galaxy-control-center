@@ -179,6 +179,7 @@ try {
   const data = await API.request(
     `/api/admin/users?${params.toString()}`
   );
+console.log("ACTIVE USERS API RESPONSE:", data);
 
   if (!data.success) {
     throw new Error("Could not load user records.");
