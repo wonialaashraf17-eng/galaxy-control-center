@@ -101,9 +101,39 @@
 
 #loginMessage {
   min-height: 20px;
+  margin-top: 14px;
   font-size: 13px;
-  color: #fda4af;
+  color: var(--muted);
+  text-align: center;
 }
+
+#loginMessage[data-tone="error"] { color: #fda4af; }
+#loginMessage[data-tone="ok"] { color: #86efac; }
+
+.login-card form[hidden] { display: none; }
+
+.two-factor-intro {
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.two-factor-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.login-card .link-button {
+  margin-top: 4px;
+  padding: 6px 0;
+  background: none;
+  color: #c4b5fd;
+  font-weight: normal;
+  font-size: 13px;
+}
+
+.login-card button:disabled { opacity: .6; cursor: wait; }
 
 .security-note {
   text-align: center;
@@ -127,3 +157,7 @@
     left: 15px;
   }
 }
+
+.invite-foot { margin-top: 18px; text-align: center; font-size: 14px; }
+.invite-foot a { color: var(--blue); }
+input[readonly] { opacity: .75; }

@@ -44,8 +44,20 @@
           Sign In →
         </button>
 
-        <p id="loginMessage" role="status"></p>
       </form>
+
+      <form id="twoFactorForm" hidden>
+        <p class="two-factor-intro">Two-factor sign-in is on for this account.</p>
+        <label for="twoFactorCode" id="twoFactorLabel">6-digit code from your authenticator app</label>
+        <input id="twoFactorCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required>
+        <button type="submit" id="twoFactorButton">Verify →</button>
+        <div class="two-factor-links">
+          <button type="button" class="link-button" id="useRecoveryCode">Use a recovery code instead</button>
+          <button type="button" class="link-button" id="twoFactorBack">← Back</button>
+        </div>
+      </form>
+
+      <p id="loginMessage" role="status" aria-live="polite"></p>
 
       <div class="security-note">
         🔒 Protected Galaxy Administration Portal
