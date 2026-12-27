@@ -4,6 +4,13 @@ const GalaxyAdminAPI = (() => {
   const BASE_URL = window.GALAXY_API_URL || "https://galaxy-i262.onrender.com";
   const PREFIX = "/api/admin";
   const TOKEN_KEY = "galaxy_admin_token";
+  const GET_CACHE_TTL_MS = 20000;
+  const getCache = new Map();
+  const inFlightGets = new Map();
+
+  function clearCache() {
+    getCache.clear();
+  }
 
   function getToken() {
     try { return sessionStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; }
@@ -80,13 +87,13 @@ const GalaxyAdminAPI = (() => {
   }
 
   return {
-    BASE_URL, request, getToken, setToken, get, send, download,
+    BASE_URL, request, getToken, setToken, clearCache, get, send, download,
     // Sign-in
     login: (email, password) => send("POST", "/auth/login", { email, password }),
     verifyTwoFactor: (challenge, { code, recoveryCode }) => send("POST", "/auth/2fa/verify", { challenge, code, recovery_code: recoveryCode }),
     getSession: () => get("/auth/me"),
     async logout() {
-      try { return await send("POST", "/auth/logout"); } finally { setToken(""); }
+      try { return await send("POST", "/auth/logout"); } finally { setToken(""); clearCache(); }
     },
     getInvitation: (token) => send("POST", "/auth/invitation", { token }),
     acceptInvitation: (token, password) => send("POST", "/auth/invitation/accept", { token, password }),
