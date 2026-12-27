@@ -379,6 +379,15 @@
       try { setup = await UI.act(api.send("POST", "/auth/2fa/setup", {})); } catch { return; }
       let qr = "";
       try {
+        if (typeof qrcode !== "function") {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = "public/vendor/qrcode.js";
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+          });
+        }
         const q = qrcode(0, "M");
         q.addData(setup.otpauthUrl);
         q.make();
