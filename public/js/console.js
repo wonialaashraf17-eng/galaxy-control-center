@@ -1,218 +1,784 @@
-// Control Center shell: session, role-aware navigation, routing and search.
+// Galaxy Control Center
+// Session management, role-aware navigation, routing and search.
+
 const Console = (() => {
+  "use strict";
+
   const views = {};
   let session = null;
 
+  // ==========================================
+  // NAVIGATION CONFIGURATION
+  // ==========================================
+
   const NAV = [
-    { group: "Operate", items: [
-      { route: "overview", label: "Overview", icon: "◈", permission: "overview.read" },
-      { route: "users", label: "Users", icon: "♙", permission: "users.read" },
-      { route: "videos", label: "Videos", icon: "▶", permission: "videos.read" },
-      { route: "moderation", label: "Moderation", icon: "⚑", permission: "moderation.read", badge: "moderation" }
-    ] },
-    { group: "Administer", items: [
-      { route: "admins", label: "Administrators", icon: "♚", permission: "admins.read" },
-      { route: "security", label: "Security & audit", icon: "⬡", permission: "security.read" },
-      { route: "settings", label: "Platform settings", icon: "⚙", permission: "settings.read" },
-      { route: "account", label: "My account", icon: "☺" }
-    ] }
+    {
+      group: "Operate",
+      items: [
+        {
+          route: "overview",
+          label: "Overview",
+          icon: "◈",
+          permission: "overview.read"
+        },
+        {
+          route: "users",
+          label: "Users",
+          icon: "♙",
+          permission: "users.read"
+        },
+        {
+          route: "active-users",
+          label: "Active Users",
+          icon: "●",
+          permission: "users.read",
+          href: "active-users.html"
+        },
+        {
+          route: "videos",
+          label: "Videos",
+          icon: "▶",
+          permission: "videos.read"
+        },
+        {
+          route: "moderation",
+          label: "Moderation",
+          icon: "⚑",
+          permission: "moderation.read",
+          badge: "moderation"
+        }
+      ]
+    },
+    {
+      group: "Administer",
+      items: [
+        {
+          route: "admins",
+          label: "Administrators",
+          icon: "♚",
+          permission: "admins.read"
+        },
+        {
+          route: "security",
+          label: "Security & audit",
+          icon: "⬡",
+          permission: "security.read"
+        },
+        {
+          route: "settings",
+          label: "Platform settings",
+          icon: "⚙",
+          permission: "settings.read"
+        },
+        {
+          route: "account",
+          label: "My account",
+          icon: "☺"
+        }
+      ]
+    }
   ];
-  const LATER = ["Businesses", "Advertising", "Finance", "Notifications", "Support", "Technical monitoring"];
 
-  const can = (permission) => !permission || session?.admin.roles.includes("super_admin") || session?.admin.permissions.includes(permission);
+  const LATER = [
+    "Businesses",
+    "Advertising",
+    "Finance",
+    "Notifications",
+    "Support",
+    "Technical monitoring"
+  ];
+
+  // ==========================================
+  // ROLE CONFIGURATION
+  // ==========================================
+
   const ROLE_NAMES = {
-    super_admin: "Super Administrator", platform_admin: "Platform Administrator", user_manager: "User Manager",
-    content_moderator: "Content Moderator", moderator: "Moderator (legacy)", business_manager: "Business Manager",
-    advertising_manager: "Advertising Manager", finance_manager: "Finance Manager", support_agent: "Support Agent",
-    support: "Support (legacy)", technical_admin: "Technical Administrator", security_admin: "Security Administrator", analyst: "Analyst"
+    super_admin: "Super Administrator",
+    platform_admin: "Platform Administrator",
+    user_manager: "User Manager",
+    content_moderator: "Content Moderator",
+    moderator: "Moderator (legacy)",
+    business_manager: "Business Manager",
+    advertising_manager: "Advertising Manager",
+    finance_manager: "Finance Manager",
+    support_agent: "Support Agent",
+    support: "Support (legacy)",
+    technical_admin: "Technical Administrator",
+    security_admin: "Security Administrator",
+    analyst: "Analyst"
   };
-{ route: "active-users", label: "Active Users", icon: "●", permission: "users.read", href: "active-users.html" },
 
-  const roleName = (role) => ROLE_NAMES[role] || UI.words(role);
+  function can(permission) {
+    if (!permission) return true;
 
-  function register(name, view) { views[name] = view; }
+    if (!session?.authenticated || !session?.admin) {
+      return false;
+    }
+
+    const roles = Array.isArray(session.admin.roles)
+      ? session.admin.roles
+      : [];
+
+    const permissions = Array.isArray(session.admin.permissions)
+      ? session.admin.permissions
+      : [];
+
+    return (
+      roles.includes("super_admin") ||
+      permissions.includes(permission)
+    );
+  }
+
+  function roleName(role) {
+    return ROLE_NAMES[role] || UI.words(role);
+  }
+
+  // ==========================================
+  // VIEW REGISTRATION
+  // ==========================================
+
+  function register(name, view) {
+    if (!name || !view) {
+      console.error("Invalid view registration");
+      return;
+    }
+
+    views[name] = view;
+  }
+
+  // ==========================================
+  // NAVIGATION RENDERING
+  // ==========================================
 
   function renderNav(active) {
     const nav = document.getElementById("nav");
+
+    if (!nav) {
+      console.error("Navigation element not found");
+      return;
+    }
+
     nav.innerHTML = NAV.map((section) => {
-      const items = section.items.filter((i) => can(i.permission));
+      const items = section.items.filter((item) =>
+        can(item.permission)
+      );
+
       if (!items.length) return "";
-      return `<p class="nav-label">${section.group}</p>${items.map((i) => `
-        <a href="${i.href || `#${i.route}`}" class="nav-link${i.route === active ? " active" : ""}" ${i.route === active ? 'aria-current="page"' : ""}>
-          <span class="nav-icon" aria-hidden="true">${i.icon}</span>${i.label}
-          ${i.badge ? `<span class="nav-badge" data-badge="${i.badge}" hidden></span>` : ""}</a>`).join("")}`;
-    }).join("") + `<p class="nav-label">Later phases</p>
-      <ul class="nav-later" aria-label="Modules planned for later phases">${LATER.map((l) => `<li>${l}</li>`).join("")}</ul>`;
+
+      return `
+        <p class="nav-label">${section.group}</p>
+
+        ${items.map((item) => `
+          <a
+            href="${item.href || `#${item.route}`}"
+            class="nav-link${item.route === active ? " active" : ""}"
+            ${item.route === active ? 'aria-current="page"' : ""}
+          >
+            <span class="nav-icon" aria-hidden="true">
+              ${item.icon}
+            </span>
+
+            ${item.label}
+
+            ${
+              item.badge
+                ? `<span
+                    class="nav-badge"
+                    data-badge="${item.badge}"
+                    hidden
+                  ></span>`
+                : ""
+            }
+          </a>
+        `).join("")}
+      `;
+    }).join("") + `
+      <p class="nav-label">Later phases</p>
+
+      <ul
+        class="nav-later"
+        aria-label="Modules planned for later phases"
+      >
+        ${LATER.map((label) => `
+          <li>${label}</li>
+        `).join("")}
+      </ul>
+    `;
   }
+
+  // ==========================================
+  // MODERATION BADGES
+  // ==========================================
 
   async function refreshBadges() {
     if (!can("moderation.read")) return;
+
     try {
-      const data = await GalaxyAdminAPI.get("/moderation/reports", { status: "open_all", limit: 1 });
-      const badge = document.querySelector('[data-badge="moderation"]');
-      if (badge) {
-        badge.textContent = data.pagination.total > 99 ? "99+" : data.pagination.total;
-        badge.hidden = !data.pagination.total;
-      }
-    } catch {}
+      const data = await GalaxyAdminAPI.get(
+        "/moderation/reports",
+        {
+          status: "open_all",
+          limit: 1
+        }
+      );
+
+      const badge = document.querySelector(
+        '[data-badge="moderation"]'
+      );
+
+      if (!badge) return;
+
+      const total = Number(data?.pagination?.total) || 0;
+
+      badge.textContent = total > 99 ? "99+" : String(total);
+      badge.hidden = total === 0;
+
+    } catch (error) {
+      console.warn(
+        "Unable to refresh moderation badge:",
+        error.message
+      );
+    }
   }
 
+  // ==========================================
+  // ROUTING
+  // ==========================================
+
   function parseHash() {
-    const [route, ...rest] = (location.hash.replace(/^#\/?/, "") || "").split("?")[0].split("/");
-    const query = Object.fromEntries(new URLSearchParams(location.hash.split("?")[1] || ""));
-    return { route: route || "", id: rest.join("/") || null, query };
+    const hash = location.hash.replace(/^#\/?/, "");
+
+    const [path, search = ""] = hash.split("?");
+
+    const [route, ...rest] = path.split("/");
+
+    const query = Object.fromEntries(
+      new URLSearchParams(search)
+    );
+
+    return {
+      route: route || "",
+      id: rest.join("/") || null,
+      query
+    };
   }
 
   function firstAllowedRoute() {
-    for (const section of NAV) for (const item of section.items) if (can(item.permission)) return item.route;
+    for (const section of NAV) {
+      for (const item of section.items) {
+        if (item.href) continue;
+
+        if (can(item.permission)) {
+          return item.route;
+        }
+      }
+    }
+
     return "account";
   }
 
-  // Updates the hash query without adding history noise.
-  function setQuery(query) {
+  function setQuery(query = {}) {
     const { route, id } = parseHash();
-    const clean = Object.fromEntries(Object.entries(query).filter(([, v]) => v !== "" && v !== undefined && v !== null));
+
+    const clean = Object.fromEntries(
+      Object.entries(query).filter(
+        ([, value]) =>
+          value !== "" &&
+          value !== undefined &&
+          value !== null
+      )
+    );
+
     const search = new URLSearchParams(clean).toString();
-    history.replaceState(null, "", `#${route}${id ? `/${id}` : ""}${search ? `?${search}` : ""}`);
+
+    const nextHash =
+      `#${route}` +
+      (id ? `/${id}` : "") +
+      (search ? `?${search}` : "");
+
+    history.replaceState(null, "", nextHash);
   }
 
   async function route() {
-    let { route: name, id, query } = parseHash();
+    let {
+      route: name,
+      id,
+      query
+    } = parseHash();
+
     if (!name || !views[name]) {
       location.replace(`#${firstAllowedRoute()}`);
       return;
     }
+
     const view = views[name];
+
     renderNav(name);
-    document.getElementById("viewTitle").textContent = view.title;
-    document.getElementById("viewSubtitle").textContent = view.subtitle || "";
-    document.title = `${view.title} | Galaxy Control Center`;
+
+    const title = document.getElementById("viewTitle");
+    const subtitle = document.getElementById("viewSubtitle");
     const el = document.getElementById("view");
-    closeSidebar();
-    if (!can(view.permission)) {
-      el.innerHTML = UI.failure({ status: 403, message: "Your role doesn't include this area. Ask a Super Administrator if you need it." });
+
+    if (!el) {
+      console.error("View container not found");
       return;
     }
-    // Each visit renders into its own container, so a slow page that finishes
-    // after the admin has moved on writes into a detached element, not over
-    // the page they're now on.
+
+    if (title) {
+      title.textContent = view.title || "Dashboard";
+    }
+
+    if (subtitle) {
+      subtitle.textContent = view.subtitle || "";
+    }
+
+    document.title =
+      `${view.title || "Dashboard"} | Galaxy Control Center`;
+
+    closeSidebar();
+
+    if (!can(view.permission)) {
+      el.innerHTML = UI.failure({
+        status: 403,
+        message:
+          "Your role doesn't include this area. " +
+          "Ask a Super Administrator if you need access."
+      });
+
+      return;
+    }
+
     const host = document.createElement("div");
+
     host.className = "view-host";
     host.innerHTML = UI.loading();
+
     el.replaceChildren(host);
+
     try {
-      await view.render(host, { id, query, session, can });
+      await view.render(host, {
+        id,
+        query,
+        session,
+        can
+      });
+
     } catch (error) {
-      if (error.status === 401 || !host.isConnected) return;
-      host.innerHTML = UI.failure(error, route);
+      if (!host.isConnected) return;
+
+      if (error.status === 401) {
+        window.dispatchEvent(
+          new Event("galaxy:signed-out")
+        );
+        return;
+      }
+
+      host.innerHTML = UI.failure(
+        error,
+        () => route()
+      );
     }
+
     if (!host.isConnected) return;
+
     el.focus({ preventScroll: true });
+
     window.scrollTo(0, 0);
   }
 
+  // ==========================================
+  // SIDEBAR
+  // ==========================================
+
   function closeSidebar() {
-    document.getElementById("sidebar").classList.remove("open");
-    document.getElementById("sidebarScrim").hidden = true;
-    document.getElementById("menuButton").setAttribute("aria-expanded", "false");
+    const sidebar = document.getElementById("sidebar");
+    const scrim = document.getElementById("sidebarScrim");
+    const menu = document.getElementById("menuButton");
+
+    if (sidebar) {
+      sidebar.classList.remove("open");
+    }
+
+    if (scrim) {
+      scrim.hidden = true;
+    }
+
+    if (menu) {
+      menu.setAttribute("aria-expanded", "false");
+    }
   }
+
+  // ==========================================
+  // DASHBOARD CONTROLS
+  // ==========================================
 
   function setupChrome() {
     const sidebar = document.getElementById("sidebar");
     const scrim = document.getElementById("sidebarScrim");
     const menu = document.getElementById("menuButton");
-    menu.addEventListener("click", () => {
-      const open = !sidebar.classList.contains("open");
-      sidebar.classList.toggle("open", open);
-      scrim.hidden = !open;
-      menu.setAttribute("aria-expanded", String(open));
+
+    if (sidebar && scrim && menu) {
+      menu.addEventListener("click", () => {
+        const open = !sidebar.classList.contains("open");
+
+        sidebar.classList.toggle("open", open);
+
+        scrim.hidden = !open;
+
+        menu.setAttribute(
+          "aria-expanded",
+          String(open)
+        );
+      });
+
+      scrim.addEventListener("click", closeSidebar);
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeSidebar();
+      }
     });
-    scrim.addEventListener("click", closeSidebar);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSidebar(); });
+
+    // ========================================
+    // LOGOUT
+    // ========================================
 
     const logout = document.getElementById("logoutButton");
-    logout.addEventListener("click", async () => {
-      logout.disabled = true;
-      logout.textContent = "Signing out…";
-      try { await GalaxyAdminAPI.logout(); } catch {}
-      location.replace("login.html");
-    });
 
-    // Global search
+    if (logout) {
+      logout.addEventListener("click", async () => {
+        logout.disabled = true;
+        logout.textContent = "Signing out…";
+
+        try {
+          await GalaxyAdminAPI.logout();
+
+        } catch (error) {
+          console.warn(
+            "Logout request failed:",
+            error.message
+          );
+
+        } finally {
+          GalaxyAdminAPI.setToken("");
+          location.replace("login.html");
+        }
+      });
+    }
+
+    // ========================================
+    // GLOBAL SEARCH
+    // ========================================
+
     const form = document.getElementById("globalSearch");
     const input = document.getElementById("globalSearchInput");
     const box = document.getElementById("globalSearchResults");
-    const LINKS = { user: "users", video: "videos", report: "moderation", admin: "admins" };
-    const TYPE_LABEL = { user: "User", video: "Video", report: "Report", admin: "Administrator", business: "Business" };
+
+    if (!form || !input || !box) return;
+
+    const LINKS = {
+      user: "users",
+      video: "videos",
+      report: "moderation",
+      admin: "admins"
+    };
+
+    const TYPE_LABEL = {
+      user: "User",
+      video: "Video",
+      report: "Report",
+      admin: "Administrator",
+      business: "Business"
+    };
+
+    let searchVersion = 0;
+
     const run = UI.debounce(async () => {
       const q = input.value.trim();
-      if (q.length < 2) { box.hidden = true; return; }
+      const version = ++searchVersion;
+
+      if (q.length < 2) {
+        box.hidden = true;
+        box.replaceChildren();
+        return;
+      }
+
       try {
-        const data = await GalaxyAdminAPI.get("/search", { q });
-        box.innerHTML = data.results.length
-          ? data.results.map((r) => {
-            const href = LINKS[r.type] ? `#${LINKS[r.type]}/${r.id}` : "";
-            return `<a class="search-hit" ${href ? `href="${href}"` : 'aria-disabled="true"'}><span class="pill pill-muted">${TYPE_LABEL[r.type] || r.type}</span>
-              <span><strong>${UI.esc(r.title)}</strong><small>${UI.esc(r.subtitle || "")}</small></span></a>`;
-          }).join("")
-          : `<p class="search-none">Nothing matches “${UI.esc(q)}”.</p>`;
+        const data = await GalaxyAdminAPI.get(
+          "/search",
+          { q }
+        );
+
+        if (version !== searchVersion) return;
+
+        const results = Array.isArray(data?.results)
+          ? data.results
+          : [];
+
+        box.replaceChildren();
+
+        if (!results.length) {
+          const message = document.createElement("p");
+          message.className = "search-none";
+          message.textContent = `Nothing matches “${q}”.`;
+          box.appendChild(message);
+        } else {
+          results.forEach((result) => {
+            const routeName = LINKS[result.type];
+
+            const item = document.createElement("a");
+            item.className = "search-hit";
+
+            if (routeName) {
+              item.href =
+                `#${routeName}/${encodeURIComponent(result.id)}`;
+            } else {
+              item.setAttribute("aria-disabled", "true");
+            }
+
+            const pill = document.createElement("span");
+            pill.className = "pill pill-muted";
+            pill.textContent =
+              TYPE_LABEL[result.type] ||
+              result.type ||
+              "Result";
+
+            const details = document.createElement("span");
+
+            const heading = document.createElement("strong");
+            heading.textContent = result.title || "";
+
+            const description = document.createElement("small");
+            description.textContent = result.subtitle || "";
+
+            details.append(heading, description);
+            item.append(pill, details);
+            box.appendChild(item);
+          });
+        }
+
         box.hidden = false;
+
       } catch (error) {
-        box.innerHTML = `<p class="search-none">${UI.esc(error.message)}</p>`;
+        if (version !== searchVersion) return;
+
+        box.replaceChildren();
+
+        const message = document.createElement("p");
+        message.className = "search-none";
+        message.textContent =
+          error.message || "Search failed.";
+
+        box.appendChild(message);
         box.hidden = false;
       }
     }, 250);
+
     input.addEventListener("input", run);
-    form.addEventListener("submit", (e) => { e.preventDefault(); run(); });
-    box.addEventListener("click", (e) => { if (e.target.closest("a[href]")) { box.hidden = true; input.value = ""; } });
-    document.addEventListener("click", (e) => { if (!form.contains(e.target)) box.hidden = true; });
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowDown") { box.querySelector("a[href]")?.focus(); e.preventDefault(); }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      run();
     });
-    box.addEventListener("keydown", (e) => {
-      const hits = [...box.querySelectorAll("a[href]")];
-      const i = hits.indexOf(document.activeElement);
-      if (e.key === "ArrowDown") { hits[i + 1]?.focus(); e.preventDefault(); }
-      if (e.key === "ArrowUp") { (hits[i - 1] || input).focus(); e.preventDefault(); }
-      if (e.key === "Escape") { box.hidden = true; input.focus(); }
+
+    box.addEventListener("click", (event) => {
+      if (event.target.closest("a[href]")) {
+        box.hidden = true;
+        input.value = "";
+      }
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!form.contains(event.target)) {
+        box.hidden = true;
+      }
+    });
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
+        const first = box.querySelector("a[href]");
+
+        if (first) {
+          first.focus();
+          event.preventDefault();
+        }
+      }
+    });
+
+    box.addEventListener("keydown", (event) => {
+      const hits = [
+        ...box.querySelectorAll("a[href]")
+      ];
+
+      const index = hits.indexOf(document.activeElement);
+
+      if (event.key === "ArrowDown") {
+        hits[index + 1]?.focus();
+        event.preventDefault();
+      }
+
+      if (event.key === "ArrowUp") {
+        (hits[index - 1] || input).focus();
+        event.preventDefault();
+      }
+
+      if (event.key === "Escape") {
+        box.hidden = true;
+        input.focus();
+      }
     });
   }
+
+  // ==========================================
+  // SESSION INITIALISATION
+  // ==========================================
 
   async function start() {
     setupChrome();
+
     window.addEventListener("galaxy:signed-out", () => {
-      sessionStorage.setItem("galaxy_admin_next", location.hash);
+      sessionStorage.setItem(
+        "galaxy_admin_next",
+        location.hash
+      );
+
+      GalaxyAdminAPI.setToken("");
+
       location.replace("login.html");
     });
-    if (!GalaxyAdminAPI.getToken()) {
-      sessionStorage.setItem("galaxy_admin_next", location.hash);
+
+    // Check authentication token.
+    const token = GalaxyAdminAPI.getToken();
+
+    if (!token) {
+      sessionStorage.setItem(
+        "galaxy_admin_next",
+        location.hash
+      );
+
       location.replace("login.html");
       return;
     }
+
+    // Retrieve authenticated administrator.
     try {
       session = await GalaxyAdminAPI.getSession();
+
     } catch (error) {
+      console.error(
+        "Administrator session verification failed:",
+        error.message
+      );
+
       document.body.classList.remove("is-loading");
-      document.getElementById("view").innerHTML = UI.failure(error, () => location.reload());
+
+      if (error.status === 401) {
+        GalaxyAdminAPI.setToken("");
+        location.replace("login.html");
+        return;
+      }
+
+      const view = document.getElementById("view");
+
+      if (view) {
+        view.innerHTML = UI.failure(
+          error,
+          () => location.reload()
+        );
+      }
+
       return;
     }
-    if (!session.authenticated) {
+
+    // Validate session.
+    if (!session?.authenticated || !session?.admin) {
       GalaxyAdminAPI.setToken("");
+
       location.replace("login.html");
       return;
     }
+
     const admin = session.admin;
-    document.getElementById("adminName").textContent = admin.displayName;
-    document.getElementById("adminRole").textContent = admin.roles.map(roleName).join(", ");
-    document.getElementById("adminInitials").textContent = admin.displayName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
+    const displayName =
+      admin.displayName ||
+      admin.email ||
+      "Administrator";
+
+    const roles = Array.isArray(admin.roles)
+      ? admin.roles
+      : [];
+
+    const adminName = document.getElementById("adminName");
+    const adminRole = document.getElementById("adminRole");
+    const adminInitials = document.getElementById("adminInitials");
+
+    if (adminName) {
+      adminName.textContent = displayName;
+    }
+
+    if (adminRole) {
+      adminRole.textContent =
+        roles.map(roleName).join(", ") || "Administrator";
+    }
+
+    if (adminInitials) {
+      adminInitials.textContent = displayName
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word) => word[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
+    }
+
     document.body.classList.remove("is-loading");
+
+    // Activate dashboard routing.
     window.addEventListener("hashchange", route);
+
     await route();
+
+    // Load notification badges.
     refreshBadges();
+
+    // Refresh badges every 60 seconds.
     setInterval(refreshBadges, 60000);
+
+    console.info(
+      "Galaxy Control Center initialised successfully."
+    );
   }
 
-  return { register, start, can: (p) => can(p), roleName, ROLE_NAMES, setQuery, refreshBadges, get session() { return session; }, reload: route };
+  // ==========================================
+  // PUBLIC INTERFACE
+  // ==========================================
+
+  return {
+    register,
+    start,
+    can,
+    roleName,
+    ROLE_NAMES,
+    setQuery,
+    refreshBadges,
+
+    get session() {
+      return session;
+    },
+
+    reload: route
+  };
+
 })();
 
-document.addEventListener("DOMContentLoaded", Console.start);
+// ============================================
+// START GALAXY CONTROL CENTER
+// ============================================
+
+document.addEventListener(
+  "DOMContentLoaded",
+  Console.start
+);
+
