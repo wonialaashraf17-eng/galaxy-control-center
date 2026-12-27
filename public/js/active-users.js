@@ -180,6 +180,9 @@ try {
     `/api/admin/users?${params.toString()}`
   );
 console.log("ACTIVE USERS API RESPONSE:", data);
+if (!data || !Array.isArray(data.users)) {
+  throw new Error("Invalid users response from Galaxy API.");
+}
 
   if (!data.success) {
     throw new Error("Could not load user records.");
