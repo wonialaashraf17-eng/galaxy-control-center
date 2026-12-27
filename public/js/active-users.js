@@ -176,9 +176,15 @@ try {
     q: state.search
   });
 
-  const data = await API.request(
-    `/api/admin/users?${params.toString()}`
-  );
+ const data = await Promise.race([
+  API.request(`/api/admin/users?${params.toString()}`),
+  new Promise((_, reject) =>
+    setTimeout(() => reject(new Error("Request timed out after 15 seconds")), 15000)
+  )
+]);
+
+document.getElementById("usersMessage").textContent =
+  `API connected. Received ${data.users?.length ?? 0} users.`; 
 console.log("ACTIVE USERS API RESPONSE:", data);
 if (!data || !Array.isArray(data.users)) {
   throw new Error("Invalid users response from Galaxy API.");
