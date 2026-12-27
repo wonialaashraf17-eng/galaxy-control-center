@@ -61,10 +61,6 @@ if (!API || missingElements.length) {
   if (message) message.textContent = errors.join(" ");
   return;
 }
-    console.error("Active Users: Missing API or required HTML elements.");
-    if (message) message.textContent = "Page setup error. Check the HTML element IDs and API script.";
-    return;
-  }
 
   const state = {
     page: 1,
