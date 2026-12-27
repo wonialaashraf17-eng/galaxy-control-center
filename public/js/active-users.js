@@ -35,7 +35,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     previousButton, nextButton, paginationLabel, refreshButton
   ];
 
-  if (!API || required.some(element => !element)) {
+  const missingElements = [
+  ["activeUsersTable", table],
+  ["activeUsersCards", cards],
+  ["usersMessage", message],
+  ["userSearch", searchInput],
+  ["activeUsersCount", countElement],
+  ["currentPage", currentPageElement],
+  ["pageInformation", pageInformation],
+  ["previousPage", previousButton],
+  ["nextPage", nextButton],
+  ["paginationLabel", paginationLabel],
+  ["refreshUsers", refreshButton]
+].filter(([, element]) => !element).map(([id]) => id);
+
+if (!API || missingElements.length) {
+  const errors = [];
+
+  if (!API) errors.push("GalaxyAdminAPI script is missing.");
+  if (missingElements.length) {
+    errors.push("Missing HTML IDs: " + missingElements.join(", "));
+  }
+
+  console.error(errors.join(" "));
+  if (message) message.textContent = errors.join(" ");
+  return;
+}
     console.error("Active Users: Missing API or required HTML elements.");
     if (message) message.textContent = "Page setup error. Check the HTML element IDs and API script.";
     return;
