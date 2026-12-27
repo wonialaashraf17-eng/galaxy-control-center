@@ -93,7 +93,7 @@ Console.register("overview", {
       ${sections.join("")}
       ${notes.length ? `<ul class="footnotes">${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`;
     el.querySelectorAll("[data-days]").forEach((b) => b.addEventListener("click", () => { location.hash = `#overview?days=${b.dataset.days}`; }));
-    el.querySelector("#refresh").addEventListener("click", () => Console.reload());
+    el.querySelector("#refresh").addEventListener("click", () => { GalaxyAdminAPI.clearCache?.(); Console.reload(); });
 
     function formatUptime(seconds) {
       const s = Number(seconds) || 0;
