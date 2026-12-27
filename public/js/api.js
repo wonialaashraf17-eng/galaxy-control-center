@@ -94,3 +94,4 @@ const GalaxyAdminAPI = (() => {
     getOverview: (params) => get("/overview", params)
   };
 })();
+window.GalaxyAdminAPI = GalaxyAdminAPI;
