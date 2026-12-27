@@ -38,7 +38,7 @@ const Console = (() => {
       const items = section.items.filter((i) => can(i.permission));
       if (!items.length) return "";
       return `<p class="nav-label">${section.group}</p>${items.map((i) => `
-        <a href="#${i.route}" class="nav-link${i.route === active ? " active" : ""}" ${i.route === active ? 'aria-current="page"' : ""}>
+        <a href="${i.href || `#${i.route}`}" class="nav-link${i.route === active ? " active" : ""}" ${i.route === active ? 'aria-current="page"' : ""}>
           <span class="nav-icon" aria-hidden="true">${i.icon}</span>${i.label}
           ${i.badge ? `<span class="nav-badge" data-badge="${i.badge}" hidden></span>` : ""}</a>`).join("")}`;
     }).join("") + `<p class="nav-label">Later phases</p>
