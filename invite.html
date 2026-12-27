@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090817">
+  <meta name="referrer" content="no-referrer">
+  <title>Join Galaxy Control Center</title>
+  <link rel="stylesheet" href="public/css/global.css">
+  <link rel="stylesheet" href="public/css/login.css">
+</head>
+<body>
+  <main class="login-container">
+    <section class="login-card">
+      <div class="login-logo">✦ GALAXY</div>
+      <div class="badge">ADMINISTRATOR INVITATION</div>
+      <h1 id="inviteTitle">Checking your invitation…</h1>
+      <p id="inviteIntro"></p>
+      <form id="inviteForm" hidden>
+        <label for="inviteEmail">Administrator Email</label>
+        <input type="email" id="inviteEmail" autocomplete="username" readonly>
+        <label for="invitePassword">Choose a password</label>
+        <input type="password" id="invitePassword" autocomplete="new-password" minlength="14" required placeholder="At least 14 characters">
+        <label for="invitePassword2">Type it again</label>
+        <input type="password" id="invitePassword2" autocomplete="new-password" minlength="14" required>
+        <button type="submit" id="inviteButton">Create my account →</button>
+      </form>
+      <p id="loginMessage" role="status" aria-live="polite"></p>
+      <p class="invite-foot"><a href="login.html">Go to sign in</a></p>
+    </section>
+  </main>
+  <script src="public/js/api.js?v=2"></script>
+  <script src="public/js/invite.js?v=1"></script>
+</body>
+</html>
