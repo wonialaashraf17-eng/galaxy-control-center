@@ -1,36 +1,132 @@
 // Technical Monitoring: live health, resource usage and recent server failures.
 Console.register("monitoring", {
   title: "Technical monitoring",
-  subtitle: "API, database, resource and error health",
+  subtitle: "Live API, database, resource and error health",
   permission: "monitoring.read",
   async render(el) {
     const { esc, num, ago } = UI;
-    el.innerHTML = `<div class="panel"><p class="muted">Loading system health…</p></div>`;
-    const [health, log] = await Promise.all([
-      GalaxyAdminAPI.get("/monitoring/health"),
-      GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 })
-    ]);
-    const status = (value) => UI.pill(value, value === "up" || value === "ready" ? "Up" : "Down");
-    const summary = log.summary || {};
-    const errors = Array.isArray(log.errors) ? log.errors : [];
-    const cards = [
-      ["API", status(health.api)],
-      ["Database", status(health.database)],
-      ["Errors · 24 hours", num(summary.last_24h ?? health.errors?.errors24h)],
-      ["Server errors · 24 hours", num(summary.server_errors_24h ?? health.errors?.serverErrors24h)],
-      ["Memory · RSS", `${num(health.memoryMb?.rss)} MB`],
-      ["Heap used", `${num(health.memoryMb?.heapUsed)} MB`],
-      ["Database pool", `${num(health.pool?.idle)} idle / ${num(health.pool?.total)} total`],
-      ["Waiting DB clients", num(health.pool?.waiting)]
-    ];
-    el.innerHTML = `
-      <div class="stats-grid">${cards.map(([label, value]) => `<article class="stat-card"><span>${esc(label)}</span><h3>${value}</h3></article>`).join("")}</div>
-      <section class="panel"><div class="panel-heading"><div><h2>Service health</h2><p class="muted">Process uptime: ${esc(String(health.uptimeSeconds || 0))} seconds · Node ${esc(health.node || "unknown")}</p></div><button class="btn btn-ghost" id="monitorRefresh" type="button">Refresh</button></div>
-        <div class="system-item"><span>API service</span>${status(health.api)}</div>
-        <div class="system-item"><span>PostgreSQL</span>${status(health.database)} ${health.databaseLatencyMs == null ? "" : `<small class="muted">${num(health.databaseLatencyMs)} ms</small>`}</div>
-        <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
-      <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
-        ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map((item) => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(String(item.status_code), item.status_code >= 500 ? "Down" : "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>`;
-    el.querySelector("#monitorRefresh").addEventListener("click", () => { GalaxyAdminAPI.clearCache?.(); Console.reload(); });
+    const history = [];
+    let timer = null;
+    let busy = false;
+    const maxPoints = 60;
+    const sampleMs = 30000;
+    const fmtTime = (value) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const value = (input) => Number.isFinite(Number(input)) ? Number(input) : null;
+
+    function lineChart(title, subtitle, series, unit, id) {
+      const width = 720, height = 190, left = 42, right = 12, top = 14, bottom = 30;
+      const plotW = width - left - right, plotH = height - top - bottom;
+      const all = series.flatMap(s => s.values.map(value)).filter(v => v !== null);
+      let min = all.length ? Math.min(...all) : 0;
+      let max = all.length ? Math.max(...all) : 1;
+      if (min === max) { min = Math.max(0, min - 1); max += 1; }
+      const pad = (max - min) * .12;
+      min = Math.max(0, min - pad); max += pad;
+      const x = index => left + (history.length <= 1 ? plotW : index * plotW / (history.length - 1));
+      const y = v => top + (max - v) * plotH / (max - min);
+      const grid = [0, 1, 2, 3].map(i => {
+        const yy = top + i * plotH / 3;
+        const label = (max - i * (max - min) / 3).toFixed(unit === "ms" ? 0 : 1);
+        return `<line x1="${left}" y1="${yy}" x2="${width-right}" y2="${yy}" class="monitor-gridline"/><text x="${left-8}" y="${yy+4}" text-anchor="end" class="monitor-axis">${label}</text>`;
+      }).join("");
+      const paths = series.map((s, index) => {
+        const points = s.values.map((v, i) => v === null ? null : [x(i), y(v)]).filter(Boolean);
+        const d = points.map((p, i) => `${i ? "L" : "M"} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+        return d ? `<path d="${d}" class="monitor-line monitor-line-${index}"/>` : "";
+      }).join("");
+      const first = history.length ? fmtTime(history[0].at) : "—";
+      const last = history.length ? fmtTime(history[history.length-1].at) : "—";
+      const legend = series.map((s, i) => `<span><i class="monitor-dot monitor-dot-${i}"></i>${esc(s.name)}</span>`).join("");
+      return `<section class="panel monitor-chart"><div class="monitor-chart-head"><div><h2>${esc(title)}</h2><p class="muted">${esc(subtitle)}</p></div><div class="monitor-legend">${legend}</div></div>
+        <div class="monitor-svg-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)} chart" preserveAspectRatio="none">${grid}${paths}
+        <text x="${left}" y="${height-7}" class="monitor-axis">${esc(first)}</text><text x="${width-right}" y="${height-7}" text-anchor="end" class="monitor-axis">${esc(last)}</text></svg></div>
+        <p class="footnote">Latest sample · ${history.length} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : "status (1 = up, 0 = down)"}</p></section>`;
+    }
+
+    function draw(health, log) {
+      const summary = log.summary || {};
+      const errors = Array.isArray(log.errors) ? log.errors : [];
+      const apiUp = health.api === "up" || health.api === "ready";
+      const dbUp = health.database === "connected" || health.database === "up" || health.database === "ready";
+      const cards = [
+        ["API", UI.pill(apiUp ? "Up" : "Down", apiUp ? "Up" : "Down")],
+        ["Database", UI.pill(dbUp ? "Up" : "Down", dbUp ? "Up" : "Down")],
+        ["Errors · 24 hours", num(summary.last_24h ?? health.errors?.errors24h)],
+        ["Server errors · 24 hours", num(summary.server_errors_24h ?? health.errors?.serverErrors24h)],
+        ["Memory · RSS", `${num(health.memoryMb?.rss)} MB`],
+        ["Heap used", `${num(health.memoryMb?.heapUsed)} MB`],
+        ["Database pool", `${num(health.pool?.idle)} idle / ${num(health.pool?.total)} total`],
+        ["Waiting DB clients", num(health.pool?.waiting)]
+      ];
+      el.innerHTML = `
+        <div class="monitor-livebar"><span><i class="monitor-live-dot"></i> Live sampling every 30 seconds</span><span id="monitorLastSample">Last sample: ${esc(fmtTime(history[history.length-1].at))}</span><button class="btn btn-ghost btn-sm" id="monitorRefresh" type="button">Refresh now</button></div>
+        <div class="stats-grid">${cards.map(([label, val]) => `<article class="stat-card"><span>${esc(label)}</span><h3>${val}</h3></article>`).join("")}</div>
+        <div class="monitor-chart-grid">
+          ${lineChart("Service availability", "API and PostgreSQL reachability · 1 = up, 0 = down", [
+            { name: "API", values: history.map(p => p.api) },
+            { name: "Database", values: history.map(p => p.database) }
+          ], "status", "availability")}
+          ${lineChart("Response latency", "Database readiness query time", [
+            { name: "Database latency", values: history.map(p => p.latency) }
+          ], "ms", "latency")}
+          ${lineChart("Server memory", "Process resident memory (RSS)", [
+            { name: "RSS memory", values: history.map(p => p.memory) }
+          ], "MB", "memory")}
+          ${lineChart("Server error activity", "Errors recorded in the rolling last hour", [
+            { name: "Errors · last hour", values: history.map(p => p.errors) }
+          ], "count", "errors")}
+        </div>
+        <section class="panel"><div class="panel-heading"><div><h2>Service health</h2><p class="muted">Process uptime: ${esc(String(health.uptimeSeconds || 0))} seconds · Node ${esc(health.node || "unknown")}</p></div></div>
+          <div class="system-item"><span>API service</span>${UI.pill(apiUp ? "Up" : "Down", apiUp ? "Up" : "Down")}</div>
+          <div class="system-item"><span>PostgreSQL</span>${UI.pill(dbUp ? "Up" : "Down", dbUp ? "Up" : "Down")} ${health.databaseLatencyMs == null ? "" : `<small class="muted">${num(health.databaseLatencyMs)} ms</small>`}</div>
+          <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
+        <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
+          ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(String(item.status_code), item.status_code >= 500 ? "Down" : "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
+        <p class="footnote">Charts show samples collected during this dashboard session. They reset when the page is reloaded; long-term history requires persistent metrics storage.</p>`;
+      el.querySelector("#monitorRefresh").addEventListener("click", () => sample(true));
+    }
+
+    async function sample(redraw = true) {
+      if (busy || !el.isConnected) return;
+      busy = true;
+      try {
+        GalaxyAdminAPI.clearCache?.();
+        const [health, log] = await Promise.all([
+          GalaxyAdminAPI.get("/monitoring/health"),
+          GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 })
+        ]);
+        if (!el.isConnected) return;
+        const apiUp = health.api === "up" || health.api === "ready";
+        const dbUp = health.database === "connected" || health.database === "up" || health.database === "ready";
+        history.push({
+          at: Date.now(),
+          api: apiUp ? 1 : 0,
+          database: dbUp ? 1 : 0,
+          latency: value(health.databaseLatencyMs),
+          memory: value(health.memoryMb?.rss),
+          errors: value(log.summary?.last_hour)
+        });
+        if (history.length > maxPoints) history.shift();
+        if (redraw) draw(health, log);
+      } catch (error) {
+        if (!el.isConnected) return;
+        if (!history.length) {
+          el.innerHTML = UI.failure(error, () => sample(true));
+        } else {
+          const note = el.querySelector("#monitorLastSample");
+          if (note) note.textContent = "Latest sample failed · " + (error.message || "request error");
+        }
+      } finally {
+        busy = false;
+      }
+    }
+
+    el.innerHTML = `<div class="panel"><p class="muted">Loading live monitoring data…</p></div>`;
+    await sample(true);
+    if (!el.isConnected) return;
+    timer = setInterval(() => {
+      if (!el.isConnected) { clearInterval(timer); return; }
+      sample(true);
+    }, sampleMs);
   }
 });

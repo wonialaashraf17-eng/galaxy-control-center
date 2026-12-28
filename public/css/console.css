@@ -329,3 +329,25 @@ img.doc-view { height: auto; max-height: 70vh; background: rgba(255,255,255,.04)
 @media (max-width: 900px) {
   .biz-detail { grid-template-columns: 1fr; }
 }
+
+/* Live reliability monitoring charts */
+.monitor-livebar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:space-between; color:var(--muted); font-size:12px; }
+.monitor-livebar > span:first-child { display:inline-flex; align-items:center; gap:8px; color:#6ee7b7; }
+.monitor-live-dot { width:8px; height:8px; border-radius:50%; background:#34d399; box-shadow:0 0 0 4px rgba(52,211,153,.12); display:inline-block; }
+.monitor-chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.monitor-chart { min-width:0; }
+.monitor-chart-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.monitor-chart-head h2 { margin-bottom:4px; }
+.monitor-chart-head p { font-size:12px; }
+.monitor-legend { display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:11px; }
+.monitor-legend span { display:inline-flex; align-items:center; gap:5px; }
+.monitor-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#a78bfa; }
+.monitor-dot-1 { background:#f472b6; }
+.monitor-svg-wrap { width:100%; min-width:0; overflow:hidden; margin-top:12px; }
+.monitor-svg-wrap svg { width:100%; height:190px; display:block; overflow:visible; }
+.monitor-gridline { stroke:rgba(255,255,255,.09); stroke-width:1; }
+.monitor-axis { fill:#8986a5; font-size:10px; }
+.monitor-line { fill:none; stroke:#a78bfa; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.monitor-line-1 { stroke:#f472b6; }
+.monitor-chart .footnote { font-size:11px; }
+@media (max-width:760px) { .monitor-chart-grid { grid-template-columns:1fr; } .monitor-livebar { align-items:flex-start; } }
