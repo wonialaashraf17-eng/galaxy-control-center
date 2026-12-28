@@ -28,6 +28,10 @@ Console.register("analytics", {
       let phaseThreeError = "";
       try { phaseThree = await GalaxyAdminAPI.get("/analytics/phase-three", { days }); }
       catch (error) { phaseThreeError = error.message || "Phase Three analytics could not be loaded."; }
+      let phaseFour = null;
+      let phaseFourError = "";
+      try { phaseFour = await GalaxyAdminAPI.get("/analytics/phase-four", { days }); }
+      catch (error) { phaseFourError = error.message || "Phase Four analytics could not be loaded."; }
       if (!el.isConnected) return;
       const s = data.summary || {};
       const card = (label, value, note = "") => `<article class="stat-card"><span>${esc(label)}</span><h3>${num(value)}</h3>${note ? `<small>${esc(note)}</small>` : ""}</article>`;
@@ -130,6 +134,31 @@ Console.register("analytics", {
             <div class="table-wrap"><table><thead><tr><th>Report reason</th><th>Count</th></tr></thead><tbody>
               ${phaseThree.moderation.topReasons.map(row=>`<tr><td>${esc(row.reason)}</td><td>${num(row.total)}</td></tr>`).join("") || '<tr><td colspan="2">No reports in this period</td></tr>'}
             </tbody></table></div>`}
+        </section>
+        <section class="panel" style="margin-top:18px"><h2>Growth and conversion intelligence</h2>
+          <p class="muted">Compare the selected signup cohort, known acquisition sources and creator activity.</p>
+          ${phaseFourError ? UI.failure(new Error(phaseFourError), () => Console.reload()) : ''}
+          ${phaseFour ? `
+            <h3>Conversion funnel</h3>
+            <p class="muted">${esc(phaseFour.funnel?.note || "")}</p>
+            <div class="stats-grid">
+              ${(phaseFour.funnel?.steps || []).map(step => card(step.label, step.users, `${num(step.conversion)}% of registered cohort`)).join("")}
+            </div>
+            <h3 style="margin-top:20px">Acquisition sources</h3>
+            <p class="muted">${esc(phaseFour.acquisition?.note || "")}</p>
+            <div class="table-wrap"><table><thead><tr><th>Source</th><th>Signups</th></tr></thead><tbody>
+              ${(phaseFour.acquisition?.sources || []).map(row => `<tr><td>${esc(row.source)}</td><td>${num(row.signups)}</td></tr>`).join("") || '<tr><td colspan="2">No signups in this period</td></tr>'}
+            </tbody></table></div>
+            <h3 style="margin-top:20px">Creator leaderboard</h3>
+            <p class="muted">${esc(phaseFour.definitions?.creatorScore || "")}</p>
+            <div class="table-wrap"><table><thead><tr><th>Creator</th><th>Videos</th><th>Likes</th><th>Comments</th><th>Followers</th></tr></thead><tbody>
+              ${(phaseFour.creators || []).map(row => `<tr><td>@${esc(row.username)}</td><td>${num(row.videos)}</td><td>${num(row.likes)}</td><td>${num(row.comments)}</td><td>${num(row.followers)}</td></tr>`).join("") || '<tr><td colspan="5">No creator activity in this period</td></tr>'}
+            </tbody></table></div>
+            <h3 style="margin-top:20px">Period-over-period growth</h3>
+            <p class="muted">${esc(phaseFour.definitions?.growth || "")}</p>
+            <div class="table-wrap"><table><thead><tr><th>Metric</th><th>Selected period</th><th>Previous period</th><th>Change</th></tr></thead><tbody>
+              ${(phaseFour.comparison || []).map(row => `<tr><td>${esc(row.metric)}</td><td>${num(row.current_period)}</td><td>${num(row.previous_period)}</td><td>${row.change_percent == null ? "—" : (Number(row.change_percent) > 0 ? "+" : "") + num(row.change_percent) + "%"}</td></tr>`).join("") || '<tr><td colspan="4">No comparison data</td></tr>'}
+            </tbody></table></div>` : ''}
         </section>
         <p class="footnote">${esc(data.definitions?.activeUsers||"") } ${esc(data.definitions?.retention||"") } ${esc(data.definitions?.geography||"")}</p>`;
       el.querySelectorAll("[data-days]").forEach((button) => button.addEventListener("click", () => {
