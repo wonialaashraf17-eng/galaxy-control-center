@@ -40,17 +40,24 @@
           <td>${ctx.can("admins.invite") ? `<button class="btn btn-ghost btn-sm" data-revoke-invite="${i.id}" type="button">Cancel invitation</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`
         : UI.empty("No pending invitations");
     } else {
-      body = `<div class="table-wrap"><table class="table"><thead><tr><th>Administrator</th><th>Roles</th><th>Two-factor</th><th>Status</th><th>Last sign-in</th></tr></thead>
+      body = `<div class="table-wrap"><table class="table"><thead><tr><th>Administrator</th><th>Roles</th><th>Two-factor</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
         <tbody>${adminsRes.administrators.map((a) => `<tr data-href="#admins/${a.id}" tabindex="0">
           <td><strong>${esc(a.display_name)}${a.id === Console.session.admin.id ? ' <span class="muted">(you)</span>' : ""}</strong><small>${esc(a.email)}</small></td>
           <td>${a.roles.map((r) => `<span class="chip">${esc(roleName(r))}</span>`).join(" ") || '<span class="muted">No roles</span>'}</td>
           <td>${a.two_factor_enabled ? pill("active", "On") : pill("closed", "Off")}</td>
           <td>${a.is_active ? pill("active", "Active") : pill("suspended", "Suspended")}</td>
-          <td>${ago(a.last_login_at)}</td></tr>`).join("")}</tbody></table></div>`;
+          <td>${ago(a.last_login_at)}</td>
+          <td>${ctx.can("admins.delete") && a.id !== ctx.session.admin.id ? `<button class="btn btn-danger btn-sm" data-delete-admin="${esc(a.id)}" type="button">Delete</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
     }
     el.innerHTML = `<div class="toolbar">${tabs(tab, [["", `Administrators (${adminsRes.administrators.length})`], ["invitations", `Invitations (${invitesRes.invitations.length})`], ["roles", "Roles & permissions"]], "admins")}
         ${ctx.can("admins.invite") ? '<button class="btn btn-primary" id="invite" type="button">Invite administrator</button>' : ""}</div>${body}`;
     GalaxyUsersView.bindRows(el);
+    el.querySelectorAll("[data-delete-admin]").forEach((b) => b.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      const target = adminsRes.administrators.find((a) => a.id === b.dataset.deleteAdmin);
+      if (!target) return;
+      await deleteAdministrator(target);
+    }));
     el.querySelectorAll("[data-revoke-invite]").forEach((b) => b.addEventListener("click", async () => {
       await UI.act(api.send("DELETE", `/administrators/invitations/${b.dataset.revokeInvite}`), "Invitation cancelled").catch(() => {});
       Console.reload();
@@ -72,6 +79,21 @@
       Console.setQuery({ tab: "invitations" });
       Console.reload();
     });
+  }
+
+  async function deleteAdministrator(a, onDeleted) {
+    const result = await UI.dialog({
+      title: `Permanently delete ${a.display_name}?`,
+      body: `<p>This permanently removes <strong>${esc(a.email)}</strong> and revokes all of their active sessions. This cannot be undone.</p><p class="muted">Enter a reason for the audit log before confirming.</p>`,
+      fields: [UI.reasonField()],
+      confirm: "Delete administrator",
+      tone: "danger",
+      onSubmit: (f) => api.send("DELETE", `/administrators/${a.id}`, f)
+    });
+    if (!result) return;
+    UI.toast("Administrator deleted");
+    if (onDeleted) onDeleted();
+    else Console.reload();
   }
 
   async function showInviteLink(result) {
@@ -99,6 +121,7 @@
     if (!blocked && can("admins.manage")) btns.push(a.is_active ? '<button class="btn btn-danger" data-a="suspend" type="button">Suspend</button>' : '<button class="btn btn-primary" data-a="activate" type="button">Reactivate</button>');
     if (a.id !== session.admin.id && can("security.investigate") && a.active_sessions && (isSuper || !a.roles.includes("super_admin"))) btns.push('<button class="btn btn-ghost" data-a="signout" type="button">Sign out everywhere</button>');
     if (isSuper && a.id !== session.admin.id && a.two_factor_enabled) btns.push('<button class="btn btn-ghost" data-a="reset2fa" type="button">Reset two-factor</button>');
+    if (!blocked && a.id !== session.admin.id && can("admins.delete")) btns.push('<button class="btn btn-danger" data-a="delete" type="button">Delete administrator</button>');
 
     el.innerHTML = `<a class="back" href="#admins">← Administrators</a>
       <section class="panel profile-head">
@@ -146,6 +169,9 @@
         const r = await UI.dialog({ title: `Sign ${a.display_name} out everywhere`, fields: [UI.reasonField()], confirm: "Sign out", tone: "warn",
           onSubmit: (f) => api.send("POST", `/administrators/${a.id}/sessions/revoke`, f) });
         if (r) go(`Signed out of ${r.revoked} session${r.revoked === 1 ? "" : "s"}`);
+      },
+      async delete() {
+        await deleteAdministrator(a, () => { location.hash = "#admins"; });
       },
       async reset2fa() {
         const r = await UI.dialog({ title: "Reset two-factor sign-in",
