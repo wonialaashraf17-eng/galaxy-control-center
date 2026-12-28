@@ -78,6 +78,12 @@ const Console = (() => {
           permission: "security.read"
         },
         {
+          route: "monitoring",
+          label: "Technical monitoring",
+          icon: "⌁",
+          permission: "monitoring.read"
+        },
+        {
           route: "settings",
           label: "Platform settings",
           icon: "⚙",
@@ -97,8 +103,7 @@ const Console = (() => {
     "Finance",
     "Notifications",
     "Support",
-    "Technical monitoring"
-  ];
+    ];
 
   // ==========================================
   // ROLE CONFIGURATION
