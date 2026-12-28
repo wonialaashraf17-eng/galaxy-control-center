@@ -86,8 +86,14 @@ const GalaxyAdminAPI = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
+  // Fetches a private file (for example a verification document) as a Blob.
+  async function blob(path) {
+    const response = await raw(`${PREFIX}${path}`);
+    return response.blob();
+  }
+
   return {
-    BASE_URL, request, getToken, setToken, clearCache, get, send, download,
+    BASE_URL, request, getToken, setToken, clearCache, get, send, download, blob,
     // Sign-in
     login: (email, password) => send("POST", "/auth/login", { email, password }),
     verifyTwoFactor: (challenge, { code, recoveryCode }) => send("POST", "/auth/2fa/verify", { challenge, code, recovery_code: recoveryCode }),

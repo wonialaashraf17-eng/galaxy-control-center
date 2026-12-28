@@ -306,3 +306,26 @@ pre.code { background: rgba(0,0,0,.35); border: 1px solid var(--border); border-
 .dialog-body > * { flex-shrink: 0; }
 .dialog-form header, .dialog-form footer { flex-shrink: 0; }
 .view-host { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* ---------- Businesses & verification ---------- */
+.biz-detail { display: grid; grid-template-columns: minmax(280px, 440px) 1fr; gap: 18px; align-items: start; }
+.biz-main, .biz-side { display: grid; gap: 18px; min-width: 0; }
+.status-row { justify-content: flex-start; margin: 12px 0; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 12px 0; font-size: 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.trail .pill { margin: 0 2px; }
+.small { font-size: 13px; }
+.doc-list { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; }
+.doc-list li { border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.doc-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.doc-head strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-head small { color: var(--muted); }
+.doc-icon { font-size: 22px; }
+.doc-note { margin: 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.04); font-size: 14px; }
+.doc-list .actions { margin: 0; }
+.doc-view { display: block; width: 100%; height: min(70vh, 720px); border: 0; border-radius: 10px; background: #fff; object-fit: contain; }
+img.doc-view { height: auto; max-height: 70vh; background: rgba(255,255,255,.04); }
+@media (max-width: 900px) {
+  .biz-detail { grid-template-columns: 1fr; }
+}
