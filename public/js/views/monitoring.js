@@ -16,13 +16,14 @@ Console.register("monitoring", {
     function lineChart(title, subtitle, series, unit, id) {
       const width = 720, height = 190, left = 42, right = 12, top = 14, bottom = 30;
       const plotW = width - left - right, plotH = height - top - bottom;
+      const pointCount = Math.max(1, ...series.map(s => s.values.length));
       const all = series.flatMap(s => s.values.map(value)).filter(v => v !== null);
       let min = all.length ? Math.min(...all) : 0;
       let max = all.length ? Math.max(...all) : 1;
       if (min === max) { min = Math.max(0, min - 1); max += 1; }
       const pad = (max - min) * .12;
       min = Math.max(0, min - pad); max += pad;
-      const x = index => left + (history.length <= 1 ? plotW : index * plotW / (history.length - 1));
+      const x = index => left + (pointCount <= 1 ? plotW : index * plotW / (pointCount - 1));
       const y = v => top + (max - v) * plotH / (max - min);
       const grid = [0, 1, 2, 3].map(i => {
         const yy = top + i * plotH / 3;
@@ -43,9 +44,12 @@ Console.register("monitoring", {
         <p class="footnote">Latest sample · ${history.length} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : "status (1 = up, 0 = down)"}</p></section>`;
     }
 
-    function draw(health, log) {
+    function draw(health, log, intelligence) {
       const summary = log.summary || {};
       const errors = Array.isArray(log.errors) ? log.errors : [];
+      const intel = intelligence.summary || {};
+      const hourly = Array.isArray(intelligence.hourly) ? intelligence.hourly : [];
+      const endpoints = Array.isArray(intelligence.topEndpoints) ? intelligence.topEndpoints : [];
       const apiUp = health.api === "up" || health.api === "ready";
       const dbUp = health.database === "connected" || health.database === "up" || health.database === "ready";
       const cards = [
@@ -88,6 +92,23 @@ Console.register("monitoring", {
           <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
         <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
           ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(String(item.status_code), item.status_code >= 500 ? "Down" : "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
+        <section class="panel"><div class="panel-heading"><div><h2>Error intelligence</h2><p class="muted">Aggregated failure patterns · last 24 hours, with endpoint breakdown over 7 days</p></div></div>
+          <div class="stats-grid">
+            <article class="stat-card"><span>Total errors · 24h</span><h3>${num(intel.total_24h)}</h3></article>
+            <article class="stat-card"><span>Server errors · 24h</span><h3>${num(intel.server_errors_24h)}</h3></article>
+            <article class="stat-card"><span>Client errors · 24h</span><h3>${num(intel.client_errors_24h)}</h3></article>
+            <article class="stat-card"><span>Affected requests</span><h3>${num(intel.affected_requests)}</h3></article>
+            <article class="stat-card"><span>Average duration</span><h3>${num(intel.average_duration_ms)} ms</h3></article>
+            <article class="stat-card"><span>95th percentile</span><h3>${num(intel.p95_duration_ms)} ms</h3></article>
+          </div>
+          <div class="monitor-chart-grid">${lineChart("Hourly error trend", "Error counts grouped by hour · last 24 hours", [
+            { name: "All errors", values: hourly.map(item => value(item.errors)) },
+            { name: "Server errors", values: hourly.map(item => value(item.server_errors)) }
+          ], "count", "error-intelligence")}</div>
+          <h3>Most affected endpoints</h3>
+          ${endpoints.length ? `<div class="table-wrap"><table><thead><tr><th>Endpoint</th><th>Status</th><th>Occurrences</th><th>Avg duration</th><th>Last seen</th></tr></thead><tbody>${endpoints.map(item => `<tr><td><code>${esc(item.method)} ${esc(item.route)}</code></td><td>${UI.pill(String(item.status_code), item.status_code >= 500 ? "Down" : "Warning")}</td><td>${num(item.occurrences)}</td><td>${num(item.average_duration_ms)} ms</td><td>${esc(ago(item.last_seen))}</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No errors recorded in the last 7 days.")}
+          <p class="footnote">This view groups errors by endpoint and status code. It deliberately excludes stack traces, IP addresses and raw error messages.</p>
+        </section>
         <p class="footnote">Charts show samples collected during this dashboard session. They reset when the page is reloaded; long-term history requires persistent metrics storage.</p>`;
       el.querySelector("#monitorRefresh").addEventListener("click", () => sample(true));
     }
@@ -97,9 +118,10 @@ Console.register("monitoring", {
       busy = true;
       try {
         GalaxyAdminAPI.clearCache?.();
-        const [health, log] = await Promise.all([
+        const [health, log, intelligence] = await Promise.all([
           GalaxyAdminAPI.get("/monitoring/platform-health"),
-          GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 })
+          GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 }),
+          GalaxyAdminAPI.get("/monitoring/error-intelligence")
         ]);
         if (!el.isConnected) return;
         const apiUp = health.api === "up" || health.api === "ready";
@@ -114,7 +136,7 @@ Console.register("monitoring", {
           errors: value(log.summary?.last_hour)
         });
         if (history.length > maxPoints) history.shift();
-        if (redraw) draw(health, log);
+        if (redraw) draw(health, log, intelligence);
       } catch (error) {
         if (!el.isConnected) return;
         if (!history.length) {
