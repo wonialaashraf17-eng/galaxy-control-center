@@ -57,7 +57,9 @@ Console.register("overview", {
       lower.push(`<section class="panel"><h2>Businesses</h2>
         <div class="system-item"><span>Registered</span><strong>${num(b.registered)}</strong></div>
         <div class="system-item"><span>Verified</span><strong>${num(b.verified)}</strong></div>
-        <div class="system-item"><span>Listed in Discover</span><strong>${num(b.listed)}</strong></div></section>`);
+        <div class="system-item"><span>Listed in Discover</span><strong>${num(b.listed)}</strong></div>
+        ${b.verification_open !== undefined ? `<div class="system-item"><span>Verification requests open</span><strong><a href="#verification">${num(b.verification_open)}</a></strong></div>` : ""}
+        ${b.restricted_or_suspended ? `<div class="system-item"><span>Restricted or suspended</span><strong><a href="#businesses">${num(b.restricted_or_suspended)}</a></strong></div>` : ""}</section>`);
     }
     if (d.system) {
       const s = d.system;

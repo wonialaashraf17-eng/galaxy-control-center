@@ -46,6 +46,19 @@ const Console = (() => {
           icon: "⚑",
           permission: "moderation.read",
           badge: "moderation"
+        },
+        {
+          route: "businesses",
+          label: "Businesses",
+          icon: "▣",
+          permission: "businesses.read"
+        },
+        {
+          route: "verification",
+          label: "Verification",
+          icon: "✓",
+          permission: "businesses.read",
+          badge: "verification"
         }
       ]
     },
@@ -80,7 +93,6 @@ const Console = (() => {
   ];
 
   const LATER = [
-    "Businesses",
     "Advertising",
     "Finance",
     "Notifications",
@@ -211,6 +223,17 @@ const Console = (() => {
   // ==========================================
 
   async function refreshBadges() {
+    if (can("businesses.read")) {
+      GalaxyAdminAPI.get("/business-verification/requests", { status: "pending", limit: 1 })
+        .then((data) => {
+          const badge = document.querySelector('[data-badge="verification"]');
+          if (!badge) return;
+          const total = Number(data?.pagination?.total) || 0;
+          badge.textContent = total > 99 ? "99+" : String(total);
+          badge.hidden = total === 0;
+        })
+        .catch((error) => console.warn("Unable to refresh verification badge:", error.message));
+    }
     if (!can("moderation.read")) return;
 
     try {
@@ -481,7 +504,8 @@ const Console = (() => {
       user: "users",
       video: "videos",
       report: "moderation",
-      admin: "admins"
+      admin: "admins",
+      business: "businesses"
     };
 
     const TYPE_LABEL = {

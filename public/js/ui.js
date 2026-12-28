@@ -54,7 +54,7 @@ const UI = (() => {
   }
 
   // A modal with optional fields. Resolves with the field values, or null.
-  function dialog({ title, body = "", fields = [], confirm = "Confirm", tone = "primary", wide = false, onSubmit }) {
+  function dialog({ title, body = "", fields = [], confirm = "Confirm", tone = "primary", wide = false, cancelLabel = "Cancel", onSubmit }) {
     const el = document.getElementById("dialog");
     el.className = `dialog${wide ? " dialog-wide" : ""}`;
     const fieldHtml = fields.map((f) => {
@@ -83,7 +83,7 @@ const UI = (() => {
     el.innerHTML = `<form method="dialog" class="dialog-form" novalidate>
         <header><h2>${esc(title)}</h2><button type="button" class="icon-button" data-close aria-label="Close">✕</button></header>
         <div class="dialog-body">${body}${fieldHtml}<p class="form-error" role="alert"></p></div>
-        <footer><button type="button" class="btn btn-ghost" data-close>Cancel</button>
+        <footer><button type="button" class="btn btn-ghost" data-close>${esc(cancelLabel)}</button>
         ${confirm ? `<button type="submit" class="btn btn-${tone}">${esc(confirm)}</button>` : ""}</footer>
       </form>`;
     return new Promise((resolve) => {
