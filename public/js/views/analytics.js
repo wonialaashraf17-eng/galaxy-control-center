@@ -24,6 +24,10 @@ Console.register("analytics", {
 
     try {
       const data = await GalaxyAdminAPI.get("/analytics", { days });
+      let phaseThree = null;
+      let phaseThreeError = "";
+      try { phaseThree = await GalaxyAdminAPI.get("/analytics/phase-three", { days }); }
+      catch (error) { phaseThreeError = error.message || "Phase Three analytics could not be loaded."; }
       if (!el.isConnected) return;
       const s = data.summary || {};
       const card = (label, value, note = "") => `<article class="stat-card"><span>${esc(label)}</span><h3>${num(value)}</h3>${note ? `<small>${esc(note)}</small>` : ""}</article>`;
@@ -86,6 +90,46 @@ Console.register("analytics", {
             <article class="stat-card"><span>Database latency</span><h3>${data.system?.databaseLatencyMs==null?"—":num(data.system.databaseLatencyMs)+" ms"}</h3></article>
             <article class="stat-card"><span>Process uptime</span><h3>${data.system?.uptimeSeconds==null?"—":Math.floor(data.system.uptimeSeconds/3600)+"h"}</h3></article>
           </div>
+        </section>
+        <section class="panel" style="margin-top:18px">
+          <h2>Revenue intelligence</h2>
+          <p class="muted">Successful Mobile Money receipts and paid Stripe business boosts. Values are kept separate by currency.</p>
+          ${phaseThreeError ? UI.failure(new Error(phaseThreeError)) : !phaseThree?.finance ? '<p class="muted">Finance analytics requires the finance.read permission.</p>' : `
+            <div class="stats-grid">${phaseThree.finance.revenueByCurrency.map(row=>card(row.currency+" revenue",num(row.period)+" "+row.currency,`Lifetime: ${num(row.lifetime)} · ${num(row.transactions)} transactions`)).join("") || '<p class="muted">No successful receipts in the current data.</p>'}</div>
+            <div class="table-wrap"><table><thead><tr><th>Date</th><th>Currency</th><th>Revenue</th></tr></thead><tbody>
+              ${phaseThree.finance.daily.slice(-14).reverse().map(row=>`<tr><td>${esc(UI.date(row.date))}</td><td>${esc(row.currency||"—")}</td><td>${num(row.revenue)}</td></tr>`).join("")}
+            </tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>Payment status</th><th>Transactions</th></tr></thead><tbody>
+              ${phaseThree.finance.paymentStates.map(row=>`<tr><td>${esc(row.status)}</td><td>${num(row.total)}</td></tr>`).join("") || '<tr><td colspan="2">No payment records in this period</td></tr>'}
+            </tbody></table></div>`}
+        </section>
+        <div class="panel-grid" style="margin-top:18px">
+          <section class="panel"><h2>Acquisition and profile setup</h2><p class="muted">Current profile completeness proxy — not a tracked onboarding conversion funnel.</p>
+            ${phaseThreeError ? '<p class="muted">Additional analytics unavailable.</p>' : `
+              <div class="stats-grid">
+                ${card("Registered accounts",phaseThree?.acquisition?.registered)}
+                ${card("Profiles with avatar",phaseThree?.acquisition?.avatar_added)}
+                ${card("Profiles with bio",phaseThree?.acquisition?.bio_added)}
+                ${card("Avatar and bio complete",phaseThree?.acquisition?.profile_basics_complete)}
+              </div>
+              <p class="muted">${num(phaseThree?.acquisition?.registrations_in_period)} new registrations in this period; ${num(phaseThree?.acquisition?.new_users_with_avatar)} already have an avatar.</p>`}
+          </section>
+          <section class="panel"><h2>Audience activity</h2><p class="muted">Daily active accounts across sign-ins and platform activity.</p>
+            ${phaseThreeError ? '<p class="muted">Additional analytics unavailable.</p>' : bars((phaseThree?.audience||[]).map(row=>({date:row.day,total:row.active_users})),{label:"Daily active audience"})}
+          </section>
+        </div>
+        <section class="panel" style="margin-top:18px"><h2>Moderation intelligence</h2>
+          ${phaseThreeError ? '<p class="muted">Additional analytics unavailable.</p>' : !phaseThree?.moderation ? '<p class="muted">Moderation analytics requires the moderation.read permission.</p>' : `
+            <div class="stats-grid">
+              ${card("Reports received",phaseThree.moderation.reports_total)}
+              ${card("Open cases",phaseThree.moderation.open)}
+              ${card("Escalated cases",phaseThree.moderation.escalated)}
+              ${card("Resolved / closed",phaseThree.moderation.resolved_or_closed)}
+              ${card("Average resolution (hours)",phaseThree.moderation.avg_resolution_hours)}
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>Report reason</th><th>Count</th></tr></thead><tbody>
+              ${phaseThree.moderation.topReasons.map(row=>`<tr><td>${esc(row.reason)}</td><td>${num(row.total)}</td></tr>`).join("") || '<tr><td colspan="2">No reports in this period</td></tr>'}
+            </tbody></table></div>`}
         </section>
         <p class="footnote">${esc(data.definitions?.activeUsers||"") } ${esc(data.definitions?.retention||"") } ${esc(data.definitions?.geography||"")}</p>`;
       el.querySelectorAll("[data-days]").forEach((button) => button.addEventListener("click", () => {
