@@ -16,13 +16,14 @@ Console.register("monitoring", {
     function lineChart(title, subtitle, series, unit, id) {
       const width = 720, height = 190, left = 42, right = 12, top = 14, bottom = 30;
       const plotW = width - left - right, plotH = height - top - bottom;
+      const pointCount = Math.max(1, ...series.map(s => s.values.length));
       const all = series.flatMap(s => s.values.map(value)).filter(v => v !== null);
       let min = all.length ? Math.min(...all) : 0;
       let max = all.length ? Math.max(...all) : 1;
       if (min === max) { min = Math.max(0, min - 1); max += 1; }
       const pad = (max - min) * .12;
       min = Math.max(0, min - pad); max += pad;
-      const x = index => left + (history.length <= 1 ? plotW : index * plotW / (history.length - 1));
+      const x = index => left + (pointCount <= 1 ? plotW : index * plotW / (pointCount - 1));
       const y = v => top + (max - v) * plotH / (max - min);
       const grid = [0, 1, 2, 3].map(i => {
         const yy = top + i * plotH / 3;
