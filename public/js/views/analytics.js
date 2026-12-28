@@ -174,6 +174,7 @@ Console.register("analytics", {
             <div class="stats-grid">
               ${card("Projected registrations",phaseFive.forecasts?.registrations?.next_7_days,phaseFive.forecasts?.registrations?.direction || "—")}
               ${card("Projected videos",phaseFive.forecasts?.videos?.next_7_days,phaseFive.forecasts?.videos?.direction || "—")}
+              ${card("Active creators publishing",phaseFive.forecasts?.creators?.next_7_days,phaseFive.forecasts?.creators?.direction || "—")}
               ${card("Projected interactions",phaseFive.forecasts?.interactions?.next_7_days,phaseFive.forecasts?.interactions?.direction || "—")}
             </div>
             <h3 style="margin-top:20px">Audience inactivity indicators</h3>
