@@ -117,9 +117,10 @@ Console.register("monitoring", {
       busy = true;
       try {
         GalaxyAdminAPI.clearCache?.();
-        const [health, log] = await Promise.all([
+        const [health, log, intelligence] = await Promise.all([
           GalaxyAdminAPI.get("/monitoring/platform-health"),
-          GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 })
+          GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 }),
+          GalaxyAdminAPI.get("/monitoring/error-intelligence")
         ]);
         if (!el.isConnected) return;
         const apiUp = health.api === "up" || health.api === "ready";
