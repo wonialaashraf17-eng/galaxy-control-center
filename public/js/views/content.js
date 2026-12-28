@@ -34,19 +34,22 @@
   async function renderVideos(el, { query }) {
     const filters = { q: query.q || "", status: query.status || "all", sort: query.sort || "newest", page: Number(query.page) || 1 };
     el.innerHTML = `
-      <form class="toolbar filters" id="videoFilters">
-        <input type="search" name="q" value="${esc(filters.q)}" placeholder="Caption, creator or video ID" aria-label="Search videos">
+      <section class="gallery-heading">
+        <div><span class="gallery-eyebrow">GALAXY MEDIA LIBRARY</span><h2>Videos</h2><p>Browse, preview and moderate every video shared on Galaxy.</p></div>
+        <button class="btn btn-ghost" type="button" id="exportVideos">Export CSV</button>
+      </section>
+      <form class="toolbar filters gallery-toolbar" id="videoFilters">
+        <input type="search" name="q" value="${esc(filters.q)}" placeholder="Search captions, creators or IDs" aria-label="Search videos">
         <select name="status" aria-label="Status">
           ${[["all", "All videos"], ["active", "Live"], ["reported", "Has open reports"], ["restricted", "Restricted"], ["removed", "Removed"]]
             .map(([v, l]) => `<option value="${v}" ${v === filters.status ? "selected" : ""}>${l}</option>`).join("")}
         </select>
-        <select name="sort" aria-label="Sort">
+        <select name="sort" aria-label="Sort videos">
           ${[["newest", "Newest first"], ["oldest", "Oldest first"], ["likes", "Most liked"], ["comments", "Most comments"], ["reports", "Most reported"]]
             .map(([v, l]) => `<option value="${v}" ${v === filters.sort ? "selected" : ""}>${l}</option>`).join("")}
         </select>
-        <button class="btn btn-ghost" type="button" id="exportVideos">Export CSV</button>
       </form>
-      <div id="videoGrid">${UI.loading()}</div>`;
+      <div id="videoGrid" class="gallery-content">${UI.loading()}</div>`;
     const form = el.querySelector("#videoFilters");
     const apply = (page = 1) => {
       const values = Object.fromEntries(new FormData(form));
@@ -70,16 +73,26 @@
           box.innerHTML = UI.empty(filters.q || filters.status !== "all" ? "No videos match these filters" : "No videos yet");
           return;
         }
-        box.innerHTML = `<div class="video-grid">${data.videos.map((v) => `
-          <a class="video-card" href="#videos/${v.id}">
-            <div class="video-media">${media(v)}
-              ${v.moderation_status !== "active" ? `<span class="thumb-flag">${pill(v.moderation_status, VIDEO_STATUS[v.moderation_status])}</span>` : ""}
-              ${v.open_report_count ? `<span class="thumb-flag thumb-flag-right">${pill("escalated", `${v.open_report_count} open report${v.open_report_count === 1 ? "" : "s"}`)}</span>` : ""}
-            </div>
-            <div class="video-meta"><strong>${esc(v.caption || "No caption")}</strong>
-              <small>@${esc(v.username)} · ${date(v.created_at)}</small>
-              <small>♥ ${num(v.like_count)} · 💬 ${num(v.comment_count)} · ⚑ ${num(v.report_count)}</small></div>
-          </a>`).join("")}</div>${UI.pagination(data.pagination, apply)}`;
+        const grouped = data.videos.reduce((groups, video) => {
+          const key = date(video.created_at);
+          (groups[key] ||= []).push(video);
+          return groups;
+        }, {});
+        box.innerHTML = Object.entries(grouped).map(([day, videos]) => `
+          <section class="gallery-day">
+            <h3>${esc(day)} <span>${videos.length} ${videos.length === 1 ? "video" : "videos"}</span></h3>
+            <div class="gallery-grid">${videos.map((v) => `
+              <a class="gallery-tile" href="#videos/${encodeURIComponent(v.id)}" aria-label="Open video: ${esc(v.caption || "No caption")}">
+                <div class="gallery-thumb">
+                  ${media(v, "gallery-thumb-media")}
+                  <span class="gallery-play" aria-hidden="true">▶</span>
+                  <span class="gallery-duration" aria-hidden="true">VIDEO</span>
+                  ${v.moderation_status !== "active" ? `<span class="gallery-flag">${pill(v.moderation_status, VIDEO_STATUS[v.moderation_status])}</span>` : ""}
+                  ${v.open_report_count ? `<span class="gallery-report">${num(v.open_report_count)} reports</span>` : ""}
+                </div>
+                <div class="gallery-tile-meta"><strong>${esc(v.caption || "No caption")}</strong><small>@${esc(v.username)} · ♥ ${num(v.like_count)} · 💬 ${num(v.comment_count)}</small></div>
+              </a>`).join("")}</div>
+          </section>`).join("") + UI.pagination(data.pagination, apply);
       } catch (error) {
         box.innerHTML = UI.failure(error, load);
       }
@@ -88,18 +101,29 @@
   }
 
   async function renderVideo(el, { id, can }) {
-    const data = await GalaxyAdminAPI.get(`/videos/${id}`);
+    const data = await GalaxyAdminAPI.get(`/videos/${encodeURIComponent(id)}`);
     const v = data.video;
     document.getElementById("viewTitle").textContent = v.caption ? v.caption.slice(0, 60) : "Video";
     el.innerHTML = `
       <a class="back" href="#videos">← All videos</a>
-      <div class="video-detail">
-        <div class="player"><video src="${esc(v.video_url)}" ${v.cover_url ? `poster="${esc(v.cover_url)}"` : ""} controls playsinline preload="metadata"></video></div>
+      <div class="gallery-player-layout">
+        <section class="gallery-player-column">
+          <div class="gallery-player-shell">
+            <video id="adminVideoPlayer" src="${esc(v.video_url)}" ${v.cover_url ? `poster="${esc(v.cover_url)}"` : ""} controls playsinline preload="metadata"></video>
+          </div>
+          <div class="gallery-player-tools">
+            <label for="playbackSpeed">Playback speed</label>
+            <select id="playbackSpeed" aria-label="Playback speed">
+              <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>Normal</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+            </select>
+            <button class="btn btn-ghost" type="button" id="fullscreenVideo">⛶ Full screen</button>
+          </div>
+        </section>
         <div class="video-side">
           <section class="panel">
             <div class="row-between">${pill(v.moderation_status, VIDEO_STATUS[v.moderation_status])}<small class="muted">Uploaded ${dateTime(v.created_at)}</small></div>
             <h2 class="caption">${esc(v.caption || "No caption")}</h2>
-            <p>by ${can("users.read") ? `<a href="#users/${v.creator_id}">@${esc(v.username)}</a>` : `@${esc(v.username)}`} (${esc(v.display_name)})</p>
+            <p>by ${can("users.read") ? `<a href="#users/${encodeURIComponent(v.creator_id)}">@${esc(v.username)}</a>` : `@${esc(v.username)}`} (${esc(v.display_name)})</p>
             ${v.moderation_status !== "active" && v.moderation_reason ? `<p class="callout">Reason: ${esc(v.moderation_reason)} · ${dateTime(v.moderated_at)}</p>` : ""}
             <div class="mini-grid compact">
               <div class="mini"><span>Likes</span><strong>${num(v.like_count)}</strong></div>
@@ -118,6 +142,14 @@
             <small>${esc(h.actor || "System")} · ${dateTime(h.created_at)}</small></li>`).join("")}</ul>` : UI.empty("No actions yet")}</section>
         </div>
       </div>`;
+    const player = el.querySelector("#adminVideoPlayer");
+    el.querySelector("#playbackSpeed").addEventListener("change", (event) => { player.playbackRate = Number(event.target.value) || 1; });
+    el.querySelector("#fullscreenVideo").addEventListener("click", async () => {
+      try {
+        if (player.requestFullscreen) await player.requestFullscreen();
+        else if (player.webkitEnterFullscreen) player.webkitEnterFullscreen();
+      } catch (_) { UI.toast("Full screen is not available in this browser", "error"); }
+    });
     el.querySelectorAll("[data-vact]").forEach((b) => b.addEventListener("click", async () => {
       if (await videoActionDialog(v, b.dataset.vact)) { UI.toast("Video updated"); Console.reload(); }
     }));
