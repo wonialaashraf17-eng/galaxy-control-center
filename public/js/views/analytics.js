@@ -95,7 +95,7 @@ Console.register("analytics", {
           <h2>Revenue intelligence</h2>
           <p class="muted">Successful Mobile Money receipts and paid Stripe business boosts. Values are kept separate by currency.</p>
           ${phaseThreeError ? UI.failure(new Error(phaseThreeError), () => Console.reload()) : !phaseThree?.finance ? '<p class="muted">Finance analytics requires the finance.read permission.</p>' : `
-            <div class="stats-grid">${phaseThree.finance.revenueByCurrency.map(row=>card(row.currency+" revenue",num(row.period)+" "+row.currency,`Lifetime: ${num(row.lifetime)} · ${num(row.transactions)} transactions`)).join("") || '<p class="muted">No successful receipts in the current data.</p>'}</div>
+            <div class="stats-grid">${phaseThree.finance.revenueByCurrency.map(row=>`<article class="stat-card"><span>${esc(row.currency)} revenue</span><h3>${num(row.period)} ${esc(row.currency)}</h3><small>Lifetime: ${num(row.lifetime)} · ${num(row.transactions)} transactions</small></article>`).join("") || '<p class="muted">No successful receipts in the current data.</p>'}</div>
             <div class="table-wrap"><table><thead><tr><th>Date</th><th>Currency</th><th>Revenue</th></tr></thead><tbody>
               ${phaseThree.finance.daily.slice(-14).reverse().map(row=>`<tr><td>${esc(UI.date(row.date))}</td><td>${esc(row.currency||"—")}</td><td>${num(row.revenue)}</td></tr>`).join("")}
             </tbody></table></div>
