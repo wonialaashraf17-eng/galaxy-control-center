@@ -44,7 +44,7 @@ Console.register("analytics", {
           ${card("Total registered users",s.totalUsers)}
           ${card("New registrations",s.newUsers,`Selected ${days}-day period`)}
           ${card("Active users",s.activeUsers,`Accounts active in ${days} days`)}
-          ${card("Returning users",s.returningUsers,`${num(s.returningShare)}% of active users`)}
+          ${card("Returning users (period proxy)",s.returningUsers,`${num(s.returningShare)}% of active users`)}
         </div>
         <div class="stats-grid" style="margin-top:16px">
           ${card("Videos published",s.videosInPeriod,`${num(s.totalVideos)} total videos`)}
@@ -81,10 +81,10 @@ Console.register("analytics", {
         </section>
         <section class="panel" style="margin-top:18px"><h2>Platform health</h2><p class="muted">Live API/database probe at report generation.</p>
           <div class="stats-grid">
-            ${card("API",data.system?.api||"—")}
-            ${card("Database",data.system?.database||"—")}
-            ${card("Database latency",data.system?.databaseLatencyMs==null?"—":data.system.databaseLatencyMs+" ms")}
-            ${card("Process uptime",data.system?.uptimeSeconds==null?"—":Math.floor(data.system.uptimeSeconds/3600)+"h")}
+            <article class="stat-card"><span>API</span><h3>${esc(data.system?.api||"—")}</h3></article>
+            <article class="stat-card"><span>Database</span><h3>${esc(data.system?.database||"—")}</h3></article>
+            <article class="stat-card"><span>Database latency</span><h3>${data.system?.databaseLatencyMs==null?"—":num(data.system.databaseLatencyMs)+" ms"}</h3></article>
+            <article class="stat-card"><span>Process uptime</span><h3>${data.system?.uptimeSeconds==null?"—":Math.floor(data.system.uptimeSeconds/3600)+"h"}</h3></article>
           </div>
         </section>
         <p class="footnote">${esc(data.definitions?.activeUsers||"") } ${esc(data.definitions?.retention||"") } ${esc(data.definitions?.geography||"")}</p>`;
