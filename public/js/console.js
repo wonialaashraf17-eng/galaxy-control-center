@@ -28,6 +28,12 @@ const Console = (() => {
           permission: "users.read"
         },
         {
+          route: "analytics",
+          label: "Analytics Centre",
+          icon: "▥",
+          permission: "analytics.read"
+        },
+        {
           route: "active-users",
           label: "Active Users",
           icon: "●",
