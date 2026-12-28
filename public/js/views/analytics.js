@@ -94,7 +94,7 @@ Console.register("analytics", {
         <section class="panel" style="margin-top:18px">
           <h2>Revenue intelligence</h2>
           <p class="muted">Successful Mobile Money receipts and paid Stripe business boosts. Values are kept separate by currency.</p>
-          ${phaseThreeError ? UI.failure(new Error(phaseThreeError)) : !phaseThree?.finance ? '<p class="muted">Finance analytics requires the finance.read permission.</p>' : `
+          ${phaseThreeError ? UI.failure(new Error(phaseThreeError), () => Console.reload()) : !phaseThree?.finance ? '<p class="muted">Finance analytics requires the finance.read permission.</p>' : `
             <div class="stats-grid">${phaseThree.finance.revenueByCurrency.map(row=>card(row.currency+" revenue",num(row.period)+" "+row.currency,`Lifetime: ${num(row.lifetime)} · ${num(row.transactions)} transactions`)).join("") || '<p class="muted">No successful receipts in the current data.</p>'}</div>
             <div class="table-wrap"><table><thead><tr><th>Date</th><th>Currency</th><th>Revenue</th></tr></thead><tbody>
               ${phaseThree.finance.daily.slice(-14).reverse().map(row=>`<tr><td>${esc(UI.date(row.date))}</td><td>${esc(row.currency||"—")}</td><td>${num(row.revenue)}</td></tr>`).join("")}
