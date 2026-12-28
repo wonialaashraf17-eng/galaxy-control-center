@@ -51,6 +51,7 @@ Console.register("monitoring", {
       const cards = [
         ["API", UI.pill(apiUp ? "Up" : "Down", apiUp ? "Up" : "Down")],
         ["Database", UI.pill(dbUp ? "Up" : "Down", dbUp ? "Up" : "Down")],
+        ["API processing", `${num(health.apiLatencyMs)} ms`],
         ["Errors · 24 hours", num(summary.last_24h ?? health.errors?.errors24h)],
         ["Server errors · 24 hours", num(summary.server_errors_24h ?? health.errors?.serverErrors24h)],
         ["Memory · RSS", `${num(health.memoryMb?.rss)} MB`],
@@ -66,7 +67,10 @@ Console.register("monitoring", {
             { name: "API", values: history.map(p => p.api) },
             { name: "Database", values: history.map(p => p.database) }
           ], "status", "availability")}
-          ${lineChart("Response latency", "Database readiness query time", [
+          ${lineChart("API processing latency", "Time spent handling the platform-health check", [
+            { name: "API processing", values: history.map(p => p.apiLatency) }
+          ], "ms", "api-latency")}
+          ${lineChart("Database latency", "PostgreSQL readiness query time", [
             { name: "Database latency", values: history.map(p => p.latency) }
           ], "ms", "latency")}
           ${lineChart("Server memory", "Process resident memory (RSS)", [
@@ -79,6 +83,8 @@ Console.register("monitoring", {
         <section class="panel"><div class="panel-heading"><div><h2>Service health</h2><p class="muted">Process uptime: ${esc(String(health.uptimeSeconds || 0))} seconds · Node ${esc(health.node || "unknown")}</p></div></div>
           <div class="system-item"><span>API service</span>${UI.pill(apiUp ? "Up" : "Down", apiUp ? "Up" : "Down")}</div>
           <div class="system-item"><span>PostgreSQL</span>${UI.pill(dbUp ? "Up" : "Down", dbUp ? "Up" : "Down")} ${health.databaseLatencyMs == null ? "" : `<small class="muted">${num(health.databaseLatencyMs)} ms</small>`}</div>
+          <div class="system-item"><span>API processing</span><strong>${num(health.apiLatencyMs)} ms</strong></div>
+          <div class="system-item"><span>Overall status</span>${UI.pill(health.status === "healthy" ? "Healthy" : "Degraded", health.status === "healthy" ? "Up" : "Warning")}</div>
           <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
         <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
           ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(String(item.status_code), item.status_code >= 500 ? "Down" : "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
@@ -92,7 +98,7 @@ Console.register("monitoring", {
       try {
         GalaxyAdminAPI.clearCache?.();
         const [health, log] = await Promise.all([
-          GalaxyAdminAPI.get("/monitoring/health"),
+          GalaxyAdminAPI.get("/monitoring/platform-health"),
           GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 })
         ]);
         if (!el.isConnected) return;
@@ -102,6 +108,7 @@ Console.register("monitoring", {
           at: Date.now(),
           api: apiUp ? 1 : 0,
           database: dbUp ? 1 : 0,
+          apiLatency: value(health.apiLatencyMs),
           latency: value(health.databaseLatencyMs),
           memory: value(health.memoryMb?.rss),
           errors: value(log.summary?.last_hour)
