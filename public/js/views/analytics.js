@@ -135,11 +135,11 @@ Console.register("analytics", {
               ${phaseThree.moderation.topReasons.map(row=>`<tr><td>${esc(row.reason)}</td><td>${num(row.total)}</td></tr>`).join("") || '<tr><td colspan="2">No reports in this period</td></tr>'}
             </tbody></table></div>`}
         </section>
-        <section class="panel" style="margin-top:18px"><h2>Growth and conversion intelligence</h2>
-          <p class="muted">Compare the selected signup cohort, known acquisition sources and creator activity.</p>
+        <section class="panel" style="margin-top:18px"><h2>User Growth &amp; Activation</h2>
+          <p class="muted">Track signup cohort milestones, known acquisition sources and creator activity.</p>
           ${phaseFourError ? UI.failure(new Error(phaseFourError), () => Console.reload()) : ''}
           ${phaseFour ? `
-            <h3>Conversion funnel</h3>
+            <h3>Activation milestones</h3>
             <p class="muted">${esc(phaseFour.funnel?.note || "")}</p>
             <div class="stats-grid">
               ${(phaseFour.funnel?.steps || []).map(step => card(step.label, step.users, `${num(step.conversion)}% of registered cohort`)).join("")}
