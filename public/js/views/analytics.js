@@ -32,6 +32,10 @@ Console.register("analytics", {
       let phaseFourError = "";
       try { phaseFour = await GalaxyAdminAPI.get("/analytics/phase-four", { days }); }
       catch (error) { phaseFourError = error.message || "Phase Four analytics could not be loaded."; }
+      let phaseFive = null;
+      let phaseFiveError = "";
+      try { phaseFive = await GalaxyAdminAPI.get("/analytics/phase-five", { days }); }
+      catch (error) { phaseFiveError = error.message || "Phase Five intelligence could not be loaded."; }
       if (!el.isConnected) return;
       const s = data.summary || {};
       const card = (label, value, note = "") => `<article class="stat-card"><span>${esc(label)}</span><h3>${num(value)}</h3>${note ? `<small>${esc(note)}</small>` : ""}</article>`;
@@ -159,6 +163,38 @@ Console.register("analytics", {
             <div class="table-wrap"><table><thead><tr><th>Metric</th><th>Selected period</th><th>Previous period</th><th>Change</th></tr></thead><tbody>
               ${(phaseFour.comparison || []).map(row => `<tr><td>${esc(row.metric)}</td><td>${num(row.current_period)}</td><td>${num(row.previous_period)}</td><td>${row.change_percent == null ? "—" : (Number(row.change_percent) > 0 ? "+" : "") + num(row.change_percent) + "%"}</td></tr>`).join("") || '<tr><td colspan="4">No comparison data</td></tr>'}
             </tbody></table></div>` : ''}
+        </section>
+
+        <section class="panel" style="margin-top:18px"><h2>Predictive Intelligence &amp; Platform Insights</h2>
+          <p class="muted">Trend-based outlooks, inactivity indicators and unusual activity signals. Estimates are directional, not guarantees.</p>
+          ${phaseFiveError ? UI.failure(new Error(phaseFiveError), () => Console.reload()) : ''}
+          ${phaseFive ? `
+            <h3>7-day outlook</h3>
+            <p class="muted">${esc(phaseFive.definitions?.forecast || "")}</p>
+            <div class="stats-grid">
+              ${card("Projected registrations",phaseFive.forecasts?.registrations?.next_7_days,phaseFive.forecasts?.registrations?.direction || "—")}
+              ${card("Projected videos",phaseFive.forecasts?.videos?.next_7_days,phaseFive.forecasts?.videos?.direction || "—")}
+              ${card("Projected interactions",phaseFive.forecasts?.interactions?.next_7_days,phaseFive.forecasts?.interactions?.direction || "—")}
+            </div>
+            <h3 style="margin-top:20px">Audience inactivity indicators</h3>
+            <p class="muted">${esc(phaseFive.churn?.note || "")}</p>
+            <div class="stats-grid">
+              ${card("Inactive 14+ days",phaseFive.churn?.inactive_14_days)}
+              ${card("Inactive 30+ days",phaseFive.churn?.inactive_30_days)}
+              ${card("Too new to assess",phaseFive.churn?.too_new_to_assess)}
+            </div>
+            <h3 style="margin-top:20px">Unusual activity signals</h3>
+            <p class="muted">${esc(phaseFive.definitions?.anomaly || "")}</p>
+            <div class="table-wrap"><table><thead><tr><th>Date</th><th>Metric</th><th>Observed</th><th>28-day average</th><th>Signal</th></tr></thead><tbody>
+              ${(phaseFive.anomalies || []).map(row=>`<tr><td>${esc(UI.date(row.date))}</td><td>${esc(row.metric)}</td><td>${num(row.value)}</td><td>${num(row.baseline_average)}</td><td>${esc(row.signal.replace("_"," "))}</td></tr>`).join("") || '<tr><td colspan="5">No unusual daily activity detected</td></tr>'}
+            </tbody></table></div>
+            ${phaseFive.forecasts?.revenue ? `
+              <h3 style="margin-top:20px">Revenue run-rate outlook</h3>
+              <p class="muted">Available to administrators with finance permission. Currency totals are kept separate.</p>
+              <div class="table-wrap"><table><thead><tr><th>Currency</th><th>Observed 28-day revenue</th><th>7-day run-rate estimate</th></tr></thead><tbody>
+                ${phaseFive.forecasts.revenue.map(row=>`<tr><td>${esc(row.currency)}</td><td>${num(row.observed_28_day_total)}</td><td>${num(row.simple_7_day_run_rate)}</td></tr>`).join("") || '<tr><td colspan="3">No successful receipts in the observation window</td></tr>'}
+              </tbody></table></div>` : ''}
+          ` : ''}
         </section>
         <p class="footnote">${esc(data.definitions?.activeUsers||"") } ${esc(data.definitions?.retention||"") } ${esc(data.definitions?.geography||"")}</p>`;
       el.querySelectorAll("[data-days]").forEach((button) => button.addEventListener("click", () => {
