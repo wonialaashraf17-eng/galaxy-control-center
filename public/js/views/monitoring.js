@@ -135,10 +135,10 @@ Console.register("monitoring", {
             <article class="stat-card"><span>Resolved</span><h3>${num(incidentSummary.resolved)}</h3></article>
             <article class="stat-card"><span>Critical incidents</span><h3>${num(incidentSummary.critical)}</h3></article>
           </div>
-          ${incidents.length ? `<div class="table-wrap"><table><thead><tr><th>Incident</th><th>Severity</th><th>Status</th><th>Occurrences</th><th>First seen</th><th>Last seen / resolved</th></tr></thead><tbody>
-            ${incidents.map(item => `<tr><td><strong>${esc(item.title)}</strong><small class="muted">${esc(item.detail)}</small></td><td>${UI.pill(item.severity === "critical" ? "Critical" : "Warning", item.severity === "critical" ? "Down" : "Warning")}</td><td>${UI.pill(item.status === "open" ? "Open" : "Resolved", item.status === "open" ? "Warning" : "Up")}</td><td>${num(item.occurrences)}</td><td>${esc(ago(item.first_seen))}</td><td>${esc(item.status === "resolved" && item.resolved_at ? ago(item.resolved_at) : ago(item.last_seen))}</td></tr>`).join("")}
+          ${incidents.length ? `<div class="table-wrap"><table><thead><tr><th>Incident</th><th>Severity</th><th>Status</th><th>Occurrences</th><th>First seen</th><th>Last seen / resolved</th><th>Response &amp; timeline</th></tr></thead><tbody>
+            ${incidents.map(item => `<tr><td><strong>${esc(item.title)}</strong><small class="muted">${esc(item.detail)}</small></td><td>${UI.pill(item.severity === "critical" ? "Critical" : "Warning", item.severity === "critical" ? "Down" : "Warning")}</td><td>${UI.pill(item.status === "open" ? "Open" : "Resolved", item.status === "open" ? "Warning" : "Up")}<small class="muted">${item.acknowledged_at ? "Acknowledged" : "Awaiting acknowledgement"}${item.assigned_to ? " · Assigned" : ""}</small></td><td>${num(item.occurrences)}</td><td>${esc(ago(item.first_seen))}</td><td>${esc(item.status === "resolved" && item.resolved_at ? ago(item.resolved_at) : ago(item.last_seen))}</td><td>${item.status === "open" ? `<div class="monitor-push-actions"><button class="btn btn-ghost btn-sm incident-response" data-action="acknowledge" data-id="${esc(item.id)}" type="button">Acknowledge</button><button class="btn btn-ghost btn-sm incident-response" data-action="${item.assigned_to ? "unassign" : "assign_to_me"}" data-id="${esc(item.id)}" type="button">${item.assigned_to ? "Unassign" : "Assign to me"}</button></div><textarea class="form-input incident-note" data-id="${esc(item.id)}" rows="2" maxlength="2000" placeholder="Investigation or recovery note…"></textarea><button class="btn btn-primary btn-sm incident-response" data-action="note" data-id="${esc(item.id)}" type="button">Save note</button>` : "—"}<button class="btn btn-ghost btn-sm incident-history" data-id="${esc(item.id)}" type="button">Timeline</button></td></tr>`).join("")}
           </tbody></table></div>` : UI.empty(incidentsData.unavailable ? "Incident history is temporarily unavailable. The rest of Technical Monitoring is still active; check the API/database logs for the incidents endpoint." : "No incidents have been recorded yet. New alert events and recoveries will appear here automatically.")}
-          <p class="footnote">An incident opens when an alert rule first triggers, updates while the condition remains active, and is marked resolved when the condition clears. History is retained in the database.</p>
+          <div id="incidentResponseStatus" class="footnote" role="status" aria-live="polite"></div><div id="incidentTimeline" class="panel" hidden></div><p class="footnote">Authorized technical administrators can acknowledge, assign and document open incidents. Automated alert recovery remains in control of incident resolution.</p>
         </section>
         <section class="panel">
           <div class="panel-heading"><div><h2>Request tracing &amp; root cause analysis</h2><p class="muted">Search failed requests by request ID, endpoint or error message · last 30 days</p></div></div>
@@ -182,6 +182,34 @@ Console.register("monitoring", {
           <p class="footnote">This view groups errors by endpoint and status code. It deliberately excludes stack traces, IP addresses and raw error messages.</p>
         </section>
         <p class="footnote">Charts show samples collected during this dashboard session. They reset when the page is reloaded; long-term history requires persistent metrics storage.</p>`;
+      const incidentStatus = el.querySelector("#incidentResponseStatus");
+      const incidentTimeline = el.querySelector("#incidentTimeline");
+      el.querySelectorAll(".incident-response").forEach(button => button.addEventListener("click", async () => {
+        const id = button.dataset.id;
+        const action = button.dataset.action;
+        const note = action === "note" ? el.querySelector(`.incident-note[data-id="${id}"]`)?.value.trim() || "" : "";
+        button.disabled = true;
+        try {
+          await GalaxyAdminAPI.send("POST", `/monitoring/incidents/${encodeURIComponent(id)}/response`, { action, note });
+          if (incidentStatus) incidentStatus.textContent = action === "note" ? "Response note saved." : "Incident response updated.";
+          await sample(true);
+        } catch (error) {
+          if (incidentStatus) incidentStatus.textContent = error.message || "Could not update incident.";
+        } finally { button.disabled = false; }
+      }));
+      el.querySelectorAll(".incident-history").forEach(button => button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const data = await GalaxyAdminAPI.get(`/monitoring/incidents/${encodeURIComponent(button.dataset.id)}/actions`);
+          const rows = Array.isArray(data.actions) ? data.actions : [];
+          if (incidentTimeline) {
+            incidentTimeline.hidden = false;
+            incidentTimeline.innerHTML = `<h3>Incident response timeline</h3>${rows.length ? rows.map(item => `<article class="system-item"><div><strong>${esc(item.action.replace(/_/g," "))}</strong><p class="muted">${esc(item.note || "No note")} · ${esc(ago(item.created_at))}</p></div></article>`).join("") : UI.empty("No response actions recorded yet.")}`;
+          }
+        } catch (error) {
+          if (incidentStatus) incidentStatus.textContent = error.message || "Could not load incident timeline.";
+        } finally { button.disabled = false; }
+      }));
       const traceInput = el.querySelector("#traceSearchQuery");
       const traceResults = el.querySelector("#traceResults");
       const traceDetail = el.querySelector("#traceDetail");
