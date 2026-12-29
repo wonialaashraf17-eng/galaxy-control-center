@@ -226,10 +226,10 @@ Console.register("monitoring", {
       const allowed = pagePanels[page] || pagePanels.system;
       el.querySelectorAll(":scope > .panel").forEach(panel => {
         const heading = panel.querySelector(".panel-heading h2")?.textContent.trim() || "";
-        panel.hidden = !allowed.some(name => heading.includes(name));
+        panel.style.display = allowed.some(name => heading.includes(name)) ? "" : "none";
       });
       el.querySelectorAll(":scope > .monitor-chart-grid, :scope > .stats-grid").forEach(node => {
-        node.hidden = page !== "system";
+        node.style.display = page === "system" ? "" : "none";
       });
       const livebar = el.querySelector(":scope > .monitor-livebar");
       if (livebar) {
