@@ -126,6 +126,13 @@ Console.register("monitoring", {
           ${activeAlerts.length ? `<div class="alert-list">${activeAlerts.map(item => `<article class="system-item" style="align-items:flex-start;gap:12px"><div style="min-width:0;flex:1"><strong>${esc(item.title)}</strong><p class="muted">${esc(item.detail)}</p></div>${UI.pill(item.severity === "critical" ? "Critical" : "Warning", item.severity === "critical" ? "Down" : "Warning")}</article>`).join("")}</div>` : UI.empty("No alert rules are currently triggered. Monitoring checks continue automatically.")}
           <p class="footnote">Rules: 5+ HTTP 5xx errors in 15 minutes; 3+ failed requests lasting at least 5 seconds; any failed request at least 30 seconds; or an error count at least twice the previous 15-minute window (minimum 5 current errors). Alerts are visible in this dashboard; outbound email/SMS/push delivery is not configured.</p>
         </section>
+        <section class="panel">
+          <div class="panel-heading"><div><h2>Request tracing &amp; root cause analysis</h2><p class="muted">Search failed requests by request ID, endpoint or error message · last 30 days</p></div></div>
+          <div class="monitor-push-actions"><input class="form-input" id="traceSearchQuery" type="search" maxlength="100" placeholder="Request ID, endpoint or error message…" aria-label="Search request traces"><button class="btn btn-primary" id="traceSearchButton" type="button">Search traces</button><button class="btn btn-ghost" id="traceClearButton" type="button">Clear</button></div>
+          <p class="footnote">Use the request ID returned in a failed API response or the X-Request-Id response header. Select a result to inspect its diagnostic stack and nearby failures.</p>
+          <div id="traceResults" class="muted">Loading recent failed requests…</div>
+          <div id="traceDetail" style="display:none"></div>
+        </section>
         <section class="panel"><div class="panel-heading"><div><h2>Performance trends</h2><p class="muted">Response times recorded with failed requests · 24-hour view</p></div></div>
           <div class="stats-grid">
             <article class="stat-card"><span>Recorded failures · 24h</span><h3>${num(perf.recorded_failures_24h)}</h3></article>
@@ -161,6 +168,34 @@ Console.register("monitoring", {
           <p class="footnote">This view groups errors by endpoint and status code. It deliberately excludes stack traces, IP addresses and raw error messages.</p>
         </section>
         <p class="footnote">Charts show samples collected during this dashboard session. They reset when the page is reloaded; long-term history requires persistent metrics storage.</p>`;
+      const traceInput = el.querySelector("#traceSearchQuery");
+      const traceResults = el.querySelector("#traceResults");
+      const traceDetail = el.querySelector("#traceDetail");
+      async function loadTraces(query = "") {
+        if (traceResults) traceResults.textContent = "Searching request traces…";
+        if (traceDetail) { traceDetail.style.display = "none"; traceDetail.textContent = ""; }
+        try {
+          const data = await GalaxyAdminAPI.get("/monitoring/request-traces", { q: query, limit: 25 });
+          const rows = Array.isArray(data.traces) ? data.traces : [];
+          if (!rows.length) { traceResults.innerHTML = UI.empty("No failed requests found in the last 30 days."); return; }
+          traceResults.innerHTML = "<div class=\"table-wrap\"><table style=\"min-width:650px\"><thead><tr><th>Request ID</th><th>Endpoint / error</th><th>Status</th><th>Duration</th><th>Time</th></tr></thead><tbody>" + rows.map(item => "<tr><td><button type=\"button\" class=\"btn btn-ghost btn-sm trace-open\" data-trace-id=\"" + esc(item.request_id) + "\"><code>" + esc(item.request_id) + "</code></button></td><td><code>" + esc(item.method + " " + item.route) + "</code><small class=\"muted\">" + esc(item.message) + "</small></td><td>" + UI.pill("HTTP " + item.status_code, item.status_code >= 500 ? "Down" : "Warning") + "</td><td>" + num(item.duration_ms) + " ms</td><td>" + esc(ago(item.created_at)) + "</td></tr>").join("") + "</tbody></table></div>";
+          traceResults.querySelectorAll(".trace-open").forEach(button => button.addEventListener("click", async () => {
+            button.disabled = true;
+            try {
+              const detail = await GalaxyAdminAPI.get("/monitoring/request-traces/" + encodeURIComponent(button.dataset.traceId));
+              const t = detail.trace || {};
+              traceDetail.style.display = "block";
+              traceDetail.innerHTML = "<div class=\"panel\" style=\"margin-top:16px\"><h3>Request investigation</h3><p><strong>Request ID:</strong> <code>" + esc(t.requestId) + "</code></p><p><strong>Endpoint:</strong> <code>" + esc(t.method + " " + t.route) + "</code></p><p><strong>Status:</strong> HTTP " + num(t.statusCode) + " · <strong>Duration:</strong> " + num(t.durationMs) + " ms</p><p><strong>Occurred:</strong> " + esc(new Date(t.createdAt).toLocaleString()) + "</p><p><strong>Error:</strong> " + esc(t.message) + "</p><h4>Diagnostic stack</h4><pre style=\"white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto\"></pre><h4>Nearby failures on this endpoint</h4><ul></ul></div>";
+              traceDetail.querySelector("pre").textContent = t.stack || "No stack trace was recorded.";
+              traceDetail.querySelector("ul").innerHTML = (detail.related || []).map(item => "<li><code>" + esc(item.request_id) + "</code> · HTTP " + num(item.status_code) + " · " + num(item.duration_ms) + " ms · " + esc(ago(item.created_at)) + "</li>").join("") || "<li>No nearby failures.</li>";
+            } catch (error) { traceDetail.style.display = "block"; traceDetail.textContent = error.message || "Could not load request trace."; }
+            finally { button.disabled = false; }
+          }));
+        } catch (error) { traceResults.textContent = error.message || "Could not search request traces."; }
+      }
+      el.querySelector("#traceSearchButton")?.addEventListener("click", () => loadTraces(traceInput?.value.trim() || ""));
+      el.querySelector("#traceClearButton")?.addEventListener("click", () => { if (traceInput) traceInput.value = ""; loadTraces(""); });
+      loadTraces("");
       el.querySelector("#monitorRefresh").addEventListener("click", () => sample(true));
       const pushStatus = el.querySelector("#pushStatus");
       const setPushStatus = (message) => { if (pushStatus) pushStatus.textContent = message; };
