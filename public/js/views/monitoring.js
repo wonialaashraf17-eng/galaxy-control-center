@@ -13,7 +13,7 @@ Console.register("monitoring", {
     const fmtTime = (value) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const value = (input) => Number.isFinite(Number(input)) ? Number(input) : null;
 
-    function lineChart(title, subtitle, series, unit, id, labels = null) {
+    function decodePushKey(base64) {\n      const padded = String(base64 || "").replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(String(base64 || "").length / 4) * 4, "=");\n      const raw = atob(padded);\n      return Uint8Array.from(raw, character => character.charCodeAt(0));\n    }\n\n    function lineChart(title, subtitle, series, unit, id, labels = null) {
       const width = 720, height = 190, left = 42, right = 12, top = 14, bottom = 30;
       const plotW = width - left - right, plotH = height - top - bottom;
       const pointCount = Math.max(1, ...series.map(s => s.values.length));
@@ -45,7 +45,7 @@ Console.register("monitoring", {
         <p class="footnote">${labels ? "Historical window" : "Latest sample"} · ${sampleCount} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : unit === "count" ? "errors recorded" : "status (1 = up, 0 = down)"}</p></section>`;
     }
 
-    function draw(health, log, intelligence, performance, alertData) {
+    function draw(health, log, intelligence, performance, alertData, pushConfig, pushPreferences) {
       const summary = log.summary || {};
       const errors = Array.isArray(log.errors) ? log.errors : [];
       const intel = intelligence.summary || {};
@@ -99,6 +99,17 @@ Console.register("monitoring", {
           <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
         <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
           ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(`HTTP ${item.status_code}`, "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
+        <section class="panel"><div class="panel-heading"><div><h2>Device push notifications</h2><p class="muted">Receive Galaxy alerts on this phone, even when this dashboard is closed.</p></div>${UI.pill(pushConfig.enabled ? "Push ready" : "Setup required", pushConfig.enabled ? "Up" : "Warning")}</div>
+          <div class="system-item"><span>Registered devices</span><strong>${num(pushConfig.devices)}</strong></div>
+          <div class="system-item"><span>Browser permission</span><strong>${esc(typeof Notification === "undefined" ? "Unsupported" : Notification.permission)}</strong></div>
+          <div class="monitor-push-actions">
+            <button class="btn btn-primary" id="enablePush" type="button" ${pushConfig.enabled ? "" : "disabled"}>Enable on this device</button>
+            <button class="btn btn-ghost" id="testPush" type="button" ${pushConfig.enabled ? "" : "disabled"}>Send test notification</button>
+            <button class="btn btn-ghost" id="disablePush" type="button">Disable on this device</button>
+          </div>
+          <div class="system-item"><label><input type="checkbox" id="pushWarnings" ${pushPreferences.warnings ? "checked" : ""}> Warning notifications</label><label><input type="checkbox" id="pushCritical" ${pushPreferences.critical ? "checked" : ""}> Critical notifications</label></div>
+          <p class="footnote" id="pushStatus">${pushConfig.enabled ? "Enable notifications from this phone. Your browser will ask for permission." : "Server setup is required before device notifications can be enabled. Add VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY to the Galaxy API environment."}</p>
+        </section>
         <section class="panel"><div class="panel-heading"><div><h2>Automated performance alerts</h2><p class="muted">Rule-based checks · rolling 15-minute window · refreshed every 30 seconds</p></div>${UI.pill(activeAlerts.length ? `${activeAlerts.length} active` : "All clear", activeAlerts.some(item => item.severity === "critical") ? "Down" : activeAlerts.length ? "Warning" : "Up")}</div>
           <div class="stats-grid">
             <article class="stat-card"><span>Errors · 15m</span><h3>${num(alertMetrics.errors15m)}</h3></article>
@@ -145,6 +156,75 @@ Console.register("monitoring", {
         </section>
         <p class="footnote">Charts show samples collected during this dashboard session. They reset when the page is reloaded; long-term history requires persistent metrics storage.</p>`;
       el.querySelector("#monitorRefresh").addEventListener("click", () => sample(true));
+      const pushStatus = el.querySelector("#pushStatus");
+      const setPushStatus = (message) => { if (pushStatus) pushStatus.textContent = message; };
+      const currentPreferences = () => ({
+        warnings: Boolean(el.querySelector("#pushWarnings")?.checked),
+        critical: Boolean(el.querySelector("#pushCritical")?.checked)
+      });
+      const saveSubscription = async (subscription) => GalaxyAdminAPI.send("POST", "/monitoring/push/subscriptions", {
+        subscription: subscription.toJSON(),
+        ...currentPreferences()
+      });
+      el.querySelector("#enablePush")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+            throw new Error("This browser does not support web push notifications.");
+          }
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") throw new Error("Notification permission was not granted.");
+          const registration = await navigator.serviceWorker.register("/service-worker.js");
+          const existing = await registration.pushManager.getSubscription();
+          const subscription = existing || await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: decodePushKey(pushConfig.publicKey)
+          });
+          await saveSubscription(subscription);
+          setPushStatus("This phone is registered. Use Send test notification to check delivery.");
+          await sample(true);
+        } catch (error) {
+          setPushStatus(error.message || "Could not enable notifications.");
+        } finally { button.disabled = false; }
+      });
+      el.querySelector("#testPush")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const result = await GalaxyAdminAPI.send("POST", "/monitoring/push/test", {});
+          setPushStatus(result.sent ? "Test notification sent to your registered device." : "The test notification could not be delivered.");
+        } catch (error) { setPushStatus(error.message || "Test notification failed."); }
+        finally { button.disabled = false; }
+      });
+      el.querySelector("#disablePush")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const registration = await navigator.serviceWorker.getRegistration("/");
+          const subscription = await registration?.pushManager.getSubscription();
+          if (subscription) {
+            await GalaxyAdminAPI.send("DELETE", "/monitoring/push/subscriptions", { endpoint: subscription.endpoint });
+            await subscription.unsubscribe();
+          }
+          setPushStatus("Notifications are disabled on this phone.");
+          await sample(true);
+        } catch (error) { setPushStatus(error.message || "Could not disable notifications."); }
+        finally { button.disabled = false; }
+      });
+      const preferenceHandler = async () => {
+        try {
+          const registration = await navigator.serviceWorker.getRegistration("/");
+          const subscription = await registration?.pushManager.getSubscription();
+          if (subscription) {
+            await saveSubscription(subscription);
+            setPushStatus("Notification preferences saved.");
+          }
+        } catch (error) { setPushStatus(error.message || "Could not save notification preferences."); }
+      };
+      el.querySelector("#pushWarnings")?.addEventListener("change", preferenceHandler);
+      el.querySelector("#pushCritical")?.addEventListener("change", preferenceHandler);
+
     }
 
     async function sample(redraw = true) {
@@ -152,12 +232,12 @@ Console.register("monitoring", {
       busy = true;
       try {
         GalaxyAdminAPI.clearCache?.();
-        const [health, log, intelligence, performance, alertData] = await Promise.all([
+        const [health, log, intelligence, performance, alertData, pushConfig] = await Promise.all([
           GalaxyAdminAPI.get("/monitoring/platform-health"),
           GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 }),
           GalaxyAdminAPI.get("/monitoring/error-intelligence"),
           GalaxyAdminAPI.get("/monitoring/performance-trends"),
-          GalaxyAdminAPI.get("/monitoring/performance-alerts")
+          GalaxyAdminAPI.get("/monitoring/performance-alerts"),\n          GalaxyAdminAPI.get("/monitoring/push/config")
         ]);
         if (!el.isConnected) return;
         const apiUp = health.api === "up" || health.api === "ready";
@@ -172,7 +252,7 @@ Console.register("monitoring", {
           errors: value(log.summary?.last_hour)
         });
         if (history.length > maxPoints) history.shift();
-        if (redraw) draw(health, log, intelligence, performance, alertData);
+        if (redraw) {\n          const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration("/") : null;\n          const subscription = await registration?.pushManager.getSubscription();\n          const saved = subscription ? await GalaxyAdminAPI.get("/monitoring/push/config") : pushConfig;\n          draw(health, log, intelligence, performance, alertData, saved, { warnings: true, critical: true });\n        }
       } catch (error) {
         if (!el.isConnected) return;
         if (!history.length) {
