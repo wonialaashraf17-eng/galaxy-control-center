@@ -97,11 +97,26 @@ Console.register("monitoring", {
         ["Memory · RSS", `${num(health.memoryMb?.rss)} MB`],
         ["Heap used", `${num(health.memoryMb?.heapUsed)} MB`],
         ["Database pool", `${num(health.pool?.idle)} idle / ${num(health.pool?.total)} total`],
-        ["Waiting DB clients", num(health.pool?.waiting)]
+        ["Waiting DB clients", num(health.pool?.waiting)],
+        ["Open incidents", num(incidentSummary.open)],
+        ["Active alerts", num(activeAlerts.length)]
       ];
+      const overallHealthy = health.status === "healthy" && apiUp && dbUp && !activeAlerts.some(item => item.severity === "critical");
+      const overallLabel = overallHealthy ? "All core services operational" : "Attention required";
       el.innerHTML = `
         <div class="monitor-livebar"><span><i class="monitor-live-dot"></i> Live sampling every 30 seconds</span><span id="monitorLastSample">Last sample: ${esc(fmtTime(history[history.length-1].at))}</span><button class="btn btn-ghost btn-sm" id="monitorRefresh" type="button">Refresh now</button></div>
+        <section class="monitor-system-status ${overallHealthy ? "is-healthy" : "is-degraded"}" aria-live="polite">
+          <div class="monitor-system-status-mark">${overallHealthy ? "✓" : "!"}</div>
+          <div class="monitor-system-status-copy"><strong>${overallLabel}</strong><p>${overallHealthy ? "API and PostgreSQL are responding normally." : "Review service health, active alerts and open incidents below."}</p></div>
+          <div class="monitor-system-status-meta"><span>API ${apiUp ? "Up" : "Down"}</span><span>Database ${dbUp ? "Up" : "Down"}</span><span>${num(incidentSummary.open)} open incidents</span></div>
+        </section>
         <div class="stats-grid">${cards.map(([label, val]) => `<article class="stat-card"><span>${esc(label)}</span><h3>${val}</h3></article>`).join("")}</div>
+        <div class="monitor-system-shortcuts" aria-label="Monitoring sections">
+          <a href="#monitoring/performance">Performance <span>→</span></a>
+          <a href="#monitoring/database">Database <span>→</span></a>
+          <a href="#monitoring/api">API diagnostics <span>→</span></a>
+          <a href="#monitoring/incidents">Incident response <span>→</span></a>
+        </div>
         <div class="monitor-chart-grid">
           ${lineChart("Service availability", "API and PostgreSQL reachability · 1 = up, 0 = down", [
             { name: "API", values: history.map(p => p.api) },
