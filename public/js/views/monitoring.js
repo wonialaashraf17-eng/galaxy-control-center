@@ -3,7 +3,28 @@ Console.register("monitoring", {
   title: "Technical monitoring",
   subtitle: "Live API, database, resource and error health",
   permission: "monitoring.read",
-  async render(el) {
+  async render(el, context = {}) {
+    const page = context.id || "";
+    if (!page) {
+      el.innerHTML = `
+        <div class="monitor-home-intro">
+          <p class="muted">Technical operations</p>
+          <h2>Monitoring workspace</h2>
+          <p class="muted">Choose a monitoring area to inspect its dedicated tools and operational data.</p>
+        </div>
+        <div class="monitor-module-grid">
+          <a class="monitor-module-card" href="#monitoring/system"><span class="monitor-module-icon">◈</span><strong>System overview</strong><small>Live API, database and service health</small><span class="monitor-module-arrow">Open →</span></a>
+          <a class="monitor-module-card" href="#monitoring/performance"><span class="monitor-module-icon">⌁</span><strong>Live performance</strong><small>Latency, memory and performance trends</small><span class="monitor-module-arrow">Open →</span></a>
+          <a class="monitor-module-card" href="#monitoring/database"><span class="monitor-module-icon">▤</span><strong>Database monitoring</strong><small>PostgreSQL health and connection pool</small><span class="monitor-module-arrow">Open →</span></a>
+          <a class="monitor-module-card" href="#monitoring/api"><span class="monitor-module-icon">⇄</span><strong>API monitoring</strong><small>Request tracing and endpoint diagnostics</small><span class="monitor-module-arrow">Open →</span></a>
+          <a class="monitor-module-card" href="#monitoring/errors"><span class="monitor-module-icon">!</span><strong>Error monitoring</strong><small>Recent failures and error intelligence</small><span class="monitor-module-arrow">Open →</span></a>
+          <a class="monitor-module-card" href="#monitoring/incidents"><span class="monitor-module-icon">◷</span><strong>Incident management</strong><small>Open incidents, response and recovery history</small><span class="monitor-module-arrow">Open →</span></a>
+          <a class="monitor-module-card" href="#monitoring/alerts"><span class="monitor-module-icon">♧</span><strong>Alerts &amp; escalation</strong><small>Triggered rules and critical alerts</small><span class="monitor-module-arrow">Open →</span></a>
+          <a class="monitor-module-card" href="#monitoring/logs"><span class="monitor-module-icon">≡</span><strong>System logs</strong><small>Recent server failures and diagnostic traces</small><span class="monitor-module-arrow">Open →</span></a>
+          <a class="monitor-module-card" href="#monitoring/push"><span class="monitor-module-icon">♧</span><strong>Device notifications</strong><small>Push subscriptions and notification preferences</small><span class="monitor-module-arrow">Open →</span></a>
+        </div>`;
+      return;
+    }
     const { esc, num, ago } = UI;
     const history = [];
     let timer = null;
@@ -191,6 +212,33 @@ Console.register("monitoring", {
           <p class="footnote">This view groups errors by endpoint and status code. It deliberately excludes stack traces, IP addresses and raw error messages.</p>
         </section>
         <p class="footnote">Charts show samples collected during this dashboard session. They reset when the page is reloaded; long-term history requires persistent metrics storage.</p>`;
+      const pagePanels = {
+        system: ["Service health"],
+        performance: ["Performance trends"],
+        database: ["Service health"],
+        api: ["Request tracing & root cause analysis"],
+        errors: ["Recent server errors", "Error intelligence"],
+        incidents: ["Incident history"],
+        alerts: ["Automated performance alerts"],
+        logs: ["Recent server errors", "Request tracing & root cause analysis"],
+        push: ["Device push notifications"]
+      };
+      const allowed = pagePanels[page] || pagePanels.system;
+      el.querySelectorAll(":scope > .panel").forEach(panel => {
+        const heading = panel.querySelector(".panel-heading h2")?.textContent.trim() || "";
+        panel.style.display = allowed.some(name => heading.includes(name)) ? "" : "none";
+      });
+      el.querySelectorAll(":scope > .monitor-chart-grid, :scope > .stats-grid").forEach(node => {
+        node.style.display = page === "system" ? "" : "none";
+      });
+      const livebar = el.querySelector(":scope > .monitor-livebar");
+      if (livebar) {
+        const back = document.createElement("a");
+        back.className = "btn btn-ghost btn-sm";
+        back.href = "#monitoring";
+        back.textContent = "← Monitoring";
+        livebar.prepend(back);
+      }
       const incidentStatus = el.querySelector("#incidentResponseStatus");
       const incidentTimeline = el.querySelector("#incidentTimeline");
       el.querySelectorAll(".incident-response").forEach(button => button.addEventListener("click", async () => {

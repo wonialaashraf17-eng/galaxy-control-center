@@ -358,16 +358,33 @@ const Console = (() => {
       return;
     }
 
+    const monitoringTitles = {
+      system: "System overview",
+      performance: "Live performance",
+      database: "Database monitoring",
+      api: "API monitoring",
+      errors: "Error monitoring",
+      incidents: "Incident management",
+      alerts: "Alerts & escalation",
+      logs: "System logs",
+      push: "Device notifications"
+    };
+    const routeTitle = name === "monitoring" && id
+      ? (monitoringTitles[id] || "Technical monitoring")
+      : (view.title || "Dashboard");
+
     if (title) {
-      title.textContent = view.title || "Dashboard";
+      title.textContent = routeTitle;
     }
 
     if (subtitle) {
-      subtitle.textContent = view.subtitle || "";
+      subtitle.textContent = name === "monitoring" && id
+        ? "Technical operations · " + routeTitle
+        : (view.subtitle || "");
     }
 
     document.title =
-      `${view.title || "Dashboard"} | Galaxy Control Center`;
+      `${routeTitle} | Galaxy Control Center`;
 
     closeSidebar();
 
