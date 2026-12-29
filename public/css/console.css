@@ -2768,3 +2768,45 @@ img.doc-view {
 .monitor-livebar > a { text-decoration: none; }
 @media (max-width: 900px) { .monitor-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .monitor-module-grid { grid-template-columns: 1fr; gap: 10px; } .monitor-module-card { padding: 15px; } }
+
+
+/* System overview: clear operational status and shortcuts. */
+.monitor-system-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.monitor-system-status.is-healthy { border-color: rgba(52,211,153,.35); }
+.monitor-system-status.is-degraded { border-color: rgba(251,191,36,.4); }
+.monitor-system-status-mark {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+  border-radius: 50%; font-size: 19px; font-weight: 800;
+  color: var(--mint); background: rgba(52,211,153,.12);
+}
+.monitor-system-status.is-degraded .monitor-system-status-mark {
+  color: #fbbf24; background: rgba(251,191,36,.12);
+}
+.monitor-system-status-copy { min-width: 0; flex: 1; }
+.monitor-system-status-copy strong { display: block; color: var(--text); font-size: 14px; }
+.monitor-system-status-copy p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.monitor-system-status-meta { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+.monitor-system-status-meta span {
+  padding: 5px 8px; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--text-secondary); font-size: 11px;
+}
+.monitor-system-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; }
+.monitor-system-shortcuts a {
+  display: inline-flex; align-items: center; gap: 14px; padding: 9px 12px;
+  border: 1px solid var(--border); border-radius: 9px; color: var(--text);
+  background: var(--surface); text-decoration: none; font-size: 12px;
+}
+.monitor-system-shortcuts a span { color: var(--purple); font-weight: 700; }
+.monitor-system-shortcuts a:hover { border-color: var(--border-accent); }
+@media (max-width: 650px) {
+  .monitor-system-status { align-items: flex-start; flex-wrap: wrap; }
+  .monitor-system-status-meta { width: 100%; justify-content: flex-start; padding-left: 52px; }
+}
