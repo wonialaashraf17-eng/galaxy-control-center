@@ -5,8 +5,6 @@ self.addEventListener("push", event => {
     catch { data = { body: event.data ? event.data.text() : "" }; }
     await self.registration.showNotification(data.title || "Galaxy alert", {
       body: data.body || "Galaxy has detected an operational issue.",
-      icon: "/public/assets/galaxy-icon-192.png",
-      badge: "/public/assets/galaxy-badge-96.png",
       tag: data.tag || "galaxy-operational-alert",
       renotify: false,
       data: { url: data.url || "/dashboard.html#monitoring" },
