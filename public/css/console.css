@@ -2712,3 +2712,43 @@ img.doc-view {
 .monitor-incidents-table th:nth-child(7) { width: 280px; }
 .monitor-incidents-table .monitor-push-actions { min-width: 250px; }
 .monitor-incidents-table .incident-note { min-width: 240px; }
+
+
+/* Incident policy: concise, scannable guidance with responsive cards. */
+.incident-policy {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(18, 18, 34, 0.42);
+}
+.incident-policy .panel-heading { margin-bottom: 14px; }
+.incident-policy .panel-heading h3 { margin: 0 0 4px; }
+.incident-policy .panel-heading p { margin: 0; font-size: 12.5px; }
+.incident-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.incident-policy-item {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.incident-policy-item h4 {
+  margin: 0 0 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.incident-policy-item p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+@media (max-width: 600px) {
+  .incident-policy { padding: 13px; }
+  .incident-policy-grid { grid-template-columns: 1fr; }
+}
