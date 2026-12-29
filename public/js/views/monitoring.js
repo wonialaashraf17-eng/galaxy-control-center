@@ -243,7 +243,8 @@ Console.register("monitoring", {
           GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 }),
           GalaxyAdminAPI.get("/monitoring/error-intelligence"),
           GalaxyAdminAPI.get("/monitoring/performance-trends"),
-          GalaxyAdminAPI.get("/monitoring/performance-alerts"),\n          GalaxyAdminAPI.get("/monitoring/push/config")
+          GalaxyAdminAPI.get("/monitoring/performance-alerts"),
+          GalaxyAdminAPI.get("/monitoring/push/config")
         ]);
         if (!el.isConnected) return;
         const apiUp = health.api === "up" || health.api === "ready";
@@ -258,7 +259,12 @@ Console.register("monitoring", {
           errors: value(log.summary?.last_hour)
         });
         if (history.length > maxPoints) history.shift();
-        if (redraw) {\n          const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration("/") : null;\n          const subscription = await registration?.pushManager.getSubscription();\n          const saved = subscription ? await GalaxyAdminAPI.get("/monitoring/push/config") : pushConfig;\n          draw(health, log, intelligence, performance, alertData, saved, saved.preferences || { warnings: true, critical: true });\n        }
+        if (redraw) {
+          const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration("/") : null;
+          const subscription = await registration?.pushManager.getSubscription();
+          const saved = subscription ? await GalaxyAdminAPI.get("/monitoring/push/config") : pushConfig;
+          draw(health, log, intelligence, performance, alertData, saved, saved.preferences || { warnings: true, critical: true });
+        }
       } catch (error) {
         if (!el.isConnected) return;
         if (!history.length) {
