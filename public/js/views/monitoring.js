@@ -141,6 +141,28 @@ Console.register("monitoring", {
           <div class="system-item"><span>API processing</span><strong>${num(health.apiLatencyMs)} ms</strong></div>
           <div class="system-item"><span>Overall status</span>${UI.pill(health.status === "healthy" ? "Healthy" : "Degraded", health.status === "healthy" ? "Up" : "Warning")}</div>
           <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
+        <section class="panel"><div class="panel-heading"><div><h2>Database diagnostics</h2><p class="muted">PostgreSQL connectivity, connection-pool pressure and query responsiveness</p></div>${UI.pill(dbUp ? "Connected" : "Unavailable", dbUp ? "Up" : "Down")}</div>
+          <div class="monitor-db-status ${dbUp ? "is-healthy" : "is-degraded"}" role="status">
+            <strong>${dbUp ? "PostgreSQL is reachable" : "PostgreSQL is unavailable"}</strong>
+            <span>${dbUp ? "The platform health check confirms database connectivity." : "The latest health check could not confirm database connectivity."}</span>
+          </div>
+          <div class="monitor-db-metrics">
+            <article class="monitor-db-metric"><span>Query latency</span><strong>${health.databaseLatencyMs == null ? "—" : num(health.databaseLatencyMs) + " ms"}</strong><small>Readiness query duration</small></article>
+            <article class="monitor-db-metric"><span>Total pool connections</span><strong>${health.pool?.total == null ? "—" : num(health.pool.total)}</strong><small>Configured pool currently in use</small></article>
+            <article class="monitor-db-metric"><span>Idle connections</span><strong>${health.pool?.idle == null ? "—" : num(health.pool.idle)}</strong><small>Available for incoming queries</small></article>
+            <article class="monitor-db-metric"><span>Waiting clients</span><strong>${health.pool?.waiting == null ? "—" : num(health.pool.waiting)}</strong><small>Waiting to acquire a connection</small></article>
+          </div>
+          <div class="monitor-db-history">
+            <h3>Database activity during this session</h3>
+            <p class="muted">Samples refresh every 30 seconds while monitoring is open. History resets after reload.</p>
+            <div class="monitor-chart-grid">
+              ${lineChart("Database availability", "Reachability from platform-health samples · 1 = up, 0 = down", [{ name: "PostgreSQL", values: history.map(point => point.database) }], "status", "database-availability")}
+              ${lineChart("Database query latency", "PostgreSQL readiness query duration", [{ name: "Query latency", values: history.map(point => point.latency) }], "ms", "database-latency")}
+              ${lineChart("Waiting database clients", "Connection-pool clients waiting for an available connection", [{ name: "Waiting clients", values: history.map(point => point.dbWaiting) }], "clients", "database-waiting")}
+            </div>
+          </div>
+          <p class="footnote">Connection-pool values are the snapshot exposed by the platform health endpoint. This page does not run administrative SQL or expose database records.</p>
+        </section>
         <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
           ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(`HTTP ${item.status_code}`, "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
         <section class="panel"><div class="panel-heading"><div><h2>Device push notifications</h2><p class="muted">Receive Galaxy alerts on this phone, even when this dashboard is closed.</p></div>${UI.pill(pushConfig.enabled ? "Push ready" : "Setup required", pushConfig.enabled ? "Up" : "Warning")}</div>
@@ -250,7 +272,7 @@ Console.register("monitoring", {
       const pagePanels = {
         system: ["Service health"],
         performance: ["Performance trends"],
-        database: ["Service health"],
+        database: ["Database diagnostics"],
         api: ["Request tracing & root cause analysis"],
         errors: ["Recent server errors", "Error intelligence"],
         incidents: ["Incident history"],
@@ -433,6 +455,7 @@ Console.register("monitoring", {
           apiLatency: value(health.apiLatencyMs),
           latency: value(health.databaseLatencyMs),
           memory: value(health.memoryMb?.rss),
+          dbWaiting: value(health.pool?.waiting),
           errors: value(log.summary?.last_hour)
         });
         if (history.length > maxPoints) history.shift();
