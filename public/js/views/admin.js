@@ -187,9 +187,62 @@
   // ---------- Security & audit ----------
   const LOGIN_OUTCOME = { success: "Signed in", bad_password: "Wrong password", locked: "Locked out", two_factor_failed: "Wrong two-factor code", password_ok_2fa_pending: "Password OK, awaiting code", suspended: "Suspended account", unknown_email: "Unknown email" };
 
+
+  async function renderAdminActivity(el, ctx, head) {
+    const days = [7, 30, 90].includes(Number(ctx.query.days)) ? Number(ctx.query.days) : 30;
+    const data = await api.get("/security/activity-monitoring", { days });
+    const summary = data.summary || {};
+    const daily = data.daily || [];
+    const administrators = data.administrators || [];
+    const actions = data.actions || [];
+    const peak = Math.max(1, ...daily.map((item) => Number(item.total) || 0));
+    el.innerHTML = `${head}
+      <div class="toolbar filters">
+        <label class="inline">Reporting period
+          <select id="adminActivityDays" aria-label="Activity reporting period">
+            ${[7, 30, 90].map((n) => `<option value="${n}" ${n === days ? "selected" : ""}>${n} days</option>`).join("")}
+          </select>
+        </label>
+        <span class="muted">Based on recorded administrator audit events</span>
+      </div>
+      <div class="stats-grid">
+        <article class="stat-card"><span>Total administrative actions</span><h3>${num(summary.total_actions)}</h3><small>Last ${days} days</small></article>
+        <article class="stat-card"><span>Active administrators</span><h3>${num(summary.active_administrators)}</h3><small>With recorded activity</small></article>
+        <article class="stat-card"><span>Denied actions</span><h3>${num(summary.denied_actions)}</h3><small>Permission or policy denials</small></article>
+        <article class="stat-card"><span>Failed actions</span><h3>${num(summary.failed_actions)}</h3><small>Recorded unsuccessful operations</small></article>
+      </div>
+      <section class="panel">
+        <h2>Daily administrator activity</h2>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Activity</th><th>Actions</th><th>Denied</th><th>Failed</th></tr></thead>
+          <tbody>${daily.slice().reverse().map((item) => {
+            const count = Number(item.total) || 0;
+            const width = Math.max(count ? 2 : 0, Math.round(count / peak * 100));
+            return `<tr><td>${date(item.date)}</td><td><div style="height:8px;min-width:100px;background:var(--border, #343445);border-radius:8px;overflow:hidden"><span style="display:block;height:100%;width:${width}%;background:var(--accent, #a78bfa);border-radius:8px"></span></div></td><td>${num(count)}</td><td>${num(item.denied)}</td><td>${num(item.failed)}</td></tr>`;
+          }).join("")}</tbody></table></div>
+      </section>
+      <section class="panel">
+        <h2>Most active administrators</h2>
+        ${administrators.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Administrator</th><th>Actions</th><th>Denied</th><th>Last activity</th></tr></thead><tbody>
+          ${administrators.map((item) => `<tr><td><strong>${esc(item.display_name || "Former administrator")}</strong><small>${esc(item.email || "Account no longer active")}</small></td><td>${num(item.actions)}</td><td>${num(item.denied)}</td><td>${item.last_action ? ago(item.last_action) : "—"}</td></tr>`).join("")}
+        </tbody></table></div>` : UI.empty("No administrator activity recorded in this period.")}
+      </section>
+      <section class="panel">
+        <h2>Most common administrative actions</h2>
+        ${actions.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Action</th><th>Occurrences</th><th>Unsuccessful</th><th>Last recorded</th></tr></thead><tbody>
+          ${actions.map((item) => `<tr><td><code>${esc(item.action)}</code></td><td>${num(item.total)}</td><td>${num(item.unsuccessful)}</td><td>${item.last_seen ? ago(item.last_seen) : "—"}</td></tr>`).join("")}
+        </tbody></table></div>` : UI.empty("No action types recorded in this period.")}
+      </section>
+      <p class="footnote">This report summarizes events already written to Galaxy's administrator audit log. It does not infer activity that was never recorded, and it does not expose administrator IP addresses.</p>`;
+    el.querySelector("#adminActivityDays").addEventListener("change", (event) => {
+      Console.setQuery({ tab: "activity", days: event.target.value, page: "" });
+      Console.reload();
+    });
+  }
+
   async function renderSecurity(el, ctx) {
     const tab = ctx.query.tab || "";
-    const head = tabs(tab, [["", "Overview"], ["sessions", "Sessions"], ["logins", "Sign-in history"], ["audit", "Audit log"]], "security");
+    const head = tabs(tab, [["", "Overview"], ["activity", "Activity monitoring"], ["sessions", "Sessions"], ["logins", "Sign-in history"], ["audit", "Audit log"]], "security");
+    if (tab === "activity") return renderAdminActivity(el, ctx, head);
     if (tab === "sessions") {
       const data = await api.get("/security/sessions");
       el.innerHTML = `${head}${data.sessions.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Administrator</th><th>Device</th><th>IP address</th><th>Signed in</th><th>Last seen</th><th></th></tr></thead>
