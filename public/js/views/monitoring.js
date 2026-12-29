@@ -101,7 +101,7 @@ Console.register("monitoring", {
         ["Open incidents", num(incidentSummary.open)],
         ["Active alerts", num(activeAlerts.length)]
       ];
-      const overallHealthy = health.status === "healthy" && apiUp && dbUp && !activeAlerts.some(item => item.severity === "critical");
+      const overallHealthy = apiUp && dbUp && !activeAlerts.some(item => item.severity === "critical");
       const overallLabel = overallHealthy ? "All core services operational" : "Attention required";
       el.innerHTML = `
         <div class="monitor-livebar"><span><i class="monitor-live-dot"></i> Live sampling every 30 seconds</span><span id="monitorLastSample">Last sample: ${esc(fmtTime(history[history.length-1].at))}</span><button class="btn btn-ghost btn-sm" id="monitorRefresh" type="button">Refresh now</button></div>
