@@ -13,7 +13,13 @@ Console.register("monitoring", {
     const fmtTime = (value) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const value = (input) => Number.isFinite(Number(input)) ? Number(input) : null;
 
-    function decodePushKey(base64) {\n      const padded = String(base64 || "").replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(String(base64 || "").length / 4) * 4, "=");\n      const raw = atob(padded);\n      return Uint8Array.from(raw, character => character.charCodeAt(0));\n    }\n\n    function lineChart(title, subtitle, series, unit, id, labels = null) {
+    function decodePushKey(base64) {
+      const padded = String(base64 || "").replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(String(base64 || "").length / 4) * 4, "=");
+      const raw = atob(padded);
+      return Uint8Array.from(raw, character => character.charCodeAt(0));
+    }
+
+    function lineChart(title, subtitle, series, unit, id, labels = null) {
       const width = 720, height = 190, left = 42, right = 12, top = 14, bottom = 30;
       const plotW = width - left - right, plotH = height - top - bottom;
       const pointCount = Math.max(1, ...series.map(s => s.values.length));
@@ -252,7 +258,7 @@ Console.register("monitoring", {
           errors: value(log.summary?.last_hour)
         });
         if (history.length > maxPoints) history.shift();
-        if (redraw) {\n          const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration("/") : null;\n          const subscription = await registration?.pushManager.getSubscription();\n          const saved = subscription ? await GalaxyAdminAPI.get("/monitoring/push/config") : pushConfig;\n          draw(health, log, intelligence, performance, alertData, saved, { warnings: true, critical: true });\n        }
+        if (redraw) {\n          const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration("/") : null;\n          const subscription = await registration?.pushManager.getSubscription();\n          const saved = subscription ? await GalaxyAdminAPI.get("/monitoring/push/config") : pushConfig;\n          draw(health, log, intelligence, performance, alertData, saved, saved.preferences || { warnings: true, critical: true });\n        }
       } catch (error) {
         if (!el.isConnected) return;
         if (!history.length) {
