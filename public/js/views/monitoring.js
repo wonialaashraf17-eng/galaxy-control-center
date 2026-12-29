@@ -193,6 +193,26 @@ Console.register("monitoring", {
           <div id="traceDetail" style="display:none"></div>
         </section>
         <section class="panel"><div class="panel-heading"><div><h2>Performance trends</h2><p class="muted">Response times recorded with failed requests · 24-hour view</p></div></div>
+          <div class="monitor-performance-live" aria-label="Current performance snapshot">
+            <div class="monitor-performance-live-head"><div><h3>Live resource snapshot</h3><p class="muted">Current platform-health sample · updates every 30 seconds</p></div>${UI.pill("Live sample", "Up")}</div>
+            <div class="monitor-performance-metrics">
+              <article class="monitor-performance-metric"><span>API processing</span><strong>${num(health.apiLatencyMs)} <small>ms</small></strong><em>Health endpoint processing time</em></article>
+              <article class="monitor-performance-metric"><span>Memory · RSS</span><strong>${num(health.memoryMb?.rss)} <small>MB</small></strong><em>Resident process memory</em></article>
+              <article class="monitor-performance-metric"><span>Heap used</span><strong>${num(health.memoryMb?.heapUsed)} <small>MB</small></strong><em>Node.js heap in use</em></article>
+              <article class="monitor-performance-metric"><span>Database pool</span><strong>${num(health.pool?.idle)} / ${num(health.pool?.total)}</strong><em>Idle connections / total</em></article>
+              <article class="monitor-performance-metric"><span>Waiting DB clients</span><strong>${num(health.pool?.waiting)}</strong><em>Clients waiting for a connection</em></article>
+              <article class="monitor-performance-metric"><span>Database latency</span><strong>${num(health.databaseLatencyMs)} <small>ms</small></strong><em>PostgreSQL readiness query</em></article>
+            </div>
+          </div>
+          <div class="monitor-performance-history">
+            <h3>Session performance history</h3>
+            <p class="muted">Samples collected while this page is open. History resets after a page reload.</p>
+            <div class="monitor-chart-grid">
+              ${lineChart("API processing latency", "Platform-health request processing time", [{ name: "API processing", values: history.map(point => point.apiLatency) }], "ms", "performance-api")}
+              ${lineChart("Server memory", "Resident memory (RSS)", [{ name: "RSS memory", values: history.map(point => point.memory) }], "MB", "performance-memory")}
+              ${lineChart("Database latency", "PostgreSQL readiness query time", [{ name: "Database latency", values: history.map(point => point.latency) }], "ms", "performance-database")}
+            </div>
+          </div>
           <div class="stats-grid">
             <article class="stat-card"><span>Recorded failures · 24h</span><h3>${num(perf.recorded_failures_24h)}</h3></article>
             <article class="stat-card"><span>Slow failures · 24h</span><h3>${num(perf.slow_requests_24h)}</h3><small class="muted">At least 1,000 ms</small></article>
