@@ -51,7 +51,7 @@ Console.register("monitoring", {
         <p class="footnote">${labels ? "Historical window" : "Latest sample"} · ${sampleCount} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : unit === "count" ? "errors recorded" : "status (1 = up, 0 = down)"}</p></section>`;
     }
 
-    function draw(health, log, intelligence, performance, alertData, pushConfig, pushPreferences) {
+    function draw(health, log, intelligence, performance, alertData, incidentsData, pushConfig, pushPreferences) {
       const summary = log.summary || {};
       const errors = Array.isArray(log.errors) ? log.errors : [];
       const intel = intelligence.summary || {};
@@ -63,6 +63,8 @@ Console.register("monitoring", {
       const comparison = performance.comparison || {};
       const activeAlerts = Array.isArray(alertData.alerts) ? alertData.alerts : [];
       const alertMetrics = alertData.metrics || {};
+      const incidents = Array.isArray(incidentsData.incidents) ? incidentsData.incidents : [];
+      const incidentSummary = incidentsData.summary || {};
       const apiUp = health.api === "up" || health.api === "ready";
       const dbUp = health.database === "connected" || health.database === "up" || health.database === "ready";
       const cards = [
@@ -125,6 +127,18 @@ Console.register("monitoring", {
           </div>
           ${activeAlerts.length ? `<div class="alert-list">${activeAlerts.map(item => `<article class="system-item" style="align-items:flex-start;gap:12px"><div style="min-width:0;flex:1"><strong>${esc(item.title)}</strong><p class="muted">${esc(item.detail)}</p></div>${UI.pill(item.severity === "critical" ? "Critical" : "Warning", item.severity === "critical" ? "Down" : "Warning")}</article>`).join("")}</div>` : UI.empty("No alert rules are currently triggered. Monitoring checks continue automatically.")}
           <p class="footnote">Rules: 5+ HTTP 5xx errors in 15 minutes; 3+ failed requests lasting at least 5 seconds; any failed request at least 30 seconds; or an error count at least twice the previous 15-minute window (minimum 5 current errors). Alerts are visible in this dashboard; outbound email/SMS/push delivery is not configured.</p>
+        </section>
+        <section class="panel"><div class="panel-heading"><div><h2>Incident history</h2><p class="muted">Persistent record of operational alerts and their recovery · latest 50</p></div>${UI.pill(`${num(incidentSummary.open)} open`, Number(incidentSummary.open) ? "Warning" : "Up")}</div>
+          <div class="stats-grid">
+            <article class="stat-card"><span>Total incidents</span><h3>${num(incidentSummary.total)}</h3></article>
+            <article class="stat-card"><span>Currently open</span><h3>${num(incidentSummary.open)}</h3></article>
+            <article class="stat-card"><span>Resolved</span><h3>${num(incidentSummary.resolved)}</h3></article>
+            <article class="stat-card"><span>Critical incidents</span><h3>${num(incidentSummary.critical)}</h3></article>
+          </div>
+          ${incidents.length ? `<div class="table-wrap"><table><thead><tr><th>Incident</th><th>Severity</th><th>Status</th><th>Occurrences</th><th>First seen</th><th>Last seen / resolved</th></tr></thead><tbody>
+            ${incidents.map(item => `<tr><td><strong>${esc(item.title)}</strong><small class="muted">${esc(item.detail)}</small></td><td>${UI.pill(item.severity === "critical" ? "Critical" : "Warning", item.severity === "critical" ? "Down" : "Warning")}</td><td>${UI.pill(item.status === "open" ? "Open" : "Resolved", item.status === "open" ? "Warning" : "Up")}</td><td>${num(item.occurrences)}</td><td>${esc(ago(item.first_seen))}</td><td>${esc(item.status === "resolved" && item.resolved_at ? ago(item.resolved_at) : ago(item.last_seen))}</td></tr>`).join("")}
+          </tbody></table></div>` : UI.empty("No incidents have been recorded yet. New alert events and recoveries will appear here automatically.")}
+          <p class="footnote">An incident opens when an alert rule first triggers, updates while the condition remains active, and is marked resolved when the condition clears. History is retained in the database.</p>
         </section>
         <section class="panel">
           <div class="panel-heading"><div><h2>Request tracing &amp; root cause analysis</h2><p class="muted">Search failed requests by request ID, endpoint or error message · last 30 days</p></div></div>
@@ -273,12 +287,13 @@ Console.register("monitoring", {
       busy = true;
       try {
         GalaxyAdminAPI.clearCache?.();
-        const [health, log, intelligence, performance, alertData, pushConfig] = await Promise.all([
+        const [health, log, intelligence, performance, alertData, incidentsData, pushConfig] = await Promise.all([
           GalaxyAdminAPI.get("/monitoring/platform-health"),
           GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 }),
           GalaxyAdminAPI.get("/monitoring/error-intelligence"),
           GalaxyAdminAPI.get("/monitoring/performance-trends"),
           GalaxyAdminAPI.get("/monitoring/performance-alerts"),
+          GalaxyAdminAPI.get("/monitoring/incidents", { limit: 50 }),
           GalaxyAdminAPI.get("/monitoring/push/config")
         ]);
         if (!el.isConnected) return;
@@ -298,7 +313,7 @@ Console.register("monitoring", {
           const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration("/") : null;
           const subscription = await registration?.pushManager.getSubscription();
           const saved = subscription ? await GalaxyAdminAPI.get("/monitoring/push/config") : pushConfig;
-          draw(health, log, intelligence, performance, alertData, saved, saved.preferences || { warnings: true, critical: true });
+          draw(health, log, intelligence, performance, alertData, incidentsData, saved, saved.preferences || { warnings: true, critical: true });
         }
       } catch (error) {
         if (!el.isConnected) return;
