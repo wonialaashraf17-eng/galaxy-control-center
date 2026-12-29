@@ -13,7 +13,7 @@ Console.register("monitoring", {
     const fmtTime = (value) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const value = (input) => Number.isFinite(Number(input)) ? Number(input) : null;
 
-    function lineChart(title, subtitle, series, unit, id) {
+    function lineChart(title, subtitle, series, unit, id, labels = null) {
       const width = 720, height = 190, left = 42, right = 12, top = 14, bottom = 30;
       const plotW = width - left - right, plotH = height - top - bottom;
       const pointCount = Math.max(1, ...series.map(s => s.values.length));
@@ -35,21 +35,26 @@ Console.register("monitoring", {
         const d = points.map((p, i) => `${i ? "L" : "M"} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
         return d ? `<path d="${d}" class="monitor-line monitor-line-${index}"/>` : "";
       }).join("");
-      const first = history.length ? fmtTime(history[0].at) : "—";
-      const last = history.length ? fmtTime(history[history.length-1].at) : "—";
+      const first = labels?.length ? fmtTime(labels[0]) : history.length ? fmtTime(history[0].at) : "—";
+      const last = labels?.length ? fmtTime(labels[labels.length-1]) : history.length ? fmtTime(history[history.length-1].at) : "—";
+      const sampleCount = labels?.length ?? history.length;
       const legend = series.map((s, i) => `<span><i class="monitor-dot monitor-dot-${i}"></i>${esc(s.name)}</span>`).join("");
       return `<section class="panel monitor-chart"><div class="monitor-chart-head"><div><h2>${esc(title)}</h2><p class="muted">${esc(subtitle)}</p></div><div class="monitor-legend">${legend}</div></div>
         <div class="monitor-svg-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)} chart" preserveAspectRatio="none">${grid}${paths}
         <text x="${left}" y="${height-7}" class="monitor-axis">${esc(first)}</text><text x="${width-right}" y="${height-7}" text-anchor="end" class="monitor-axis">${esc(last)}</text></svg></div>
-        <p class="footnote">Latest sample · ${history.length} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : unit === "count" ? "errors recorded" : "status (1 = up, 0 = down)"}</p></section>`;
+        <p class="footnote">${labels ? "Historical window" : "Latest sample"} · ${sampleCount} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : unit === "count" ? "errors recorded" : "status (1 = up, 0 = down)"}</p></section>`;
     }
 
-    function draw(health, log, intelligence) {
+    function draw(health, log, intelligence, performance) {
       const summary = log.summary || {};
       const errors = Array.isArray(log.errors) ? log.errors : [];
       const intel = intelligence.summary || {};
       const hourly = Array.isArray(intelligence.hourly) ? intelligence.hourly : [];
       const endpoints = Array.isArray(intelligence.topEndpoints) ? intelligence.topEndpoints : [];
+      const perf = performance.summary || {};
+      const perfHourly = Array.isArray(performance.hourly) ? performance.hourly : [];
+      const slowEndpoints = Array.isArray(performance.slowestEndpoints) ? performance.slowestEndpoints : [];
+      const comparison = performance.comparison || {};
       const apiUp = health.api === "up" || health.api === "ready";
       const dbUp = health.database === "connected" || health.database === "up" || health.database === "ready";
       const cards = [
@@ -92,6 +97,23 @@ Console.register("monitoring", {
           <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
         <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
           ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(`HTTP ${item.status_code}`, "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
+        <section class="panel"><div class="panel-heading"><div><h2>Performance trends</h2><p class="muted">Response times recorded with failed requests · 24-hour view</p></div></div>
+          <div class="stats-grid">
+            <article class="stat-card"><span>Recorded failures · 24h</span><h3>${num(perf.recorded_failures_24h)}</h3></article>
+            <article class="stat-card"><span>Slow failures · 24h</span><h3>${num(perf.slow_requests_24h)}</h3><small class="muted">At least 1,000 ms</small></article>
+            <article class="stat-card"><span>Average duration</span><h3>${num(perf.average_ms_24h)} ms</h3></article>
+            <article class="stat-card"><span>95th percentile</span><h3>${num(perf.p95_ms_24h)} ms</h3></article>
+            <article class="stat-card"><span>Longest recorded</span><h3>${num(perf.max_ms_24h)} ms</h3></article>
+            <article class="stat-card"><span>Recent vs prior 6h</span><h3>${comparison.changePercent == null ? "Not enough data" : `${comparison.changePercent > 0 ? "+" : ""}${num(comparison.changePercent)}%`}</h3><small class="muted">${esc(comparison.direction || "insufficient_data")}</small></article>
+          </div>
+          <div class="monitor-chart-grid">${lineChart("Failed-request latency", "Average and p95 duration grouped by hour", [
+            { name: "Average", values: perfHourly.map(item => value(item.average_ms)) },
+            { name: "P95", values: perfHourly.map(item => value(item.p95_ms)) }
+          ], "ms", "performance-latency", perfHourly.map(item => item.hour))}</div>
+          <h3>Slowest affected endpoints</h3>
+          ${slowEndpoints.length ? `<div class="table-wrap" style="max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="min-width:680px;table-layout:fixed"><thead><tr><th style="width:38%">Endpoint</th><th>Failures</th><th>Average</th><th>P95</th><th>Maximum</th></tr></thead><tbody>${slowEndpoints.map(item => `<tr><td style="min-width:230px"><code style="white-space:normal;overflow-wrap:anywhere">${esc(item.method)} ${esc(item.route)}</code></td><td>${num(item.recorded_failures)}</td><td>${num(item.average_ms)} ms</td><td>${num(item.p95_ms)} ms</td><td>${num(item.max_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No timed failures recorded in the last 7 days.")}
+          <p class="footnote">These measurements come from recorded failed requests, not all successful API traffic. They help prioritize investigation but are not a complete endpoint latency/SLA measurement.</p>
+        </section>
         <section class="panel"><div class="panel-heading"><div><h2>Error intelligence</h2><p class="muted">Aggregated failure patterns · last 24 hours, with endpoint breakdown over 7 days</p></div></div>
           <div class="stats-grid">
             <article class="stat-card"><span>Total errors · 24h</span><h3>${num(intel.total_24h)}</h3></article>
@@ -106,7 +128,7 @@ Console.register("monitoring", {
             { name: "Server errors", values: hourly.map(item => value(item.server_errors)) }
           ], "count", "error-intelligence")}</div>
           <h3>Most affected endpoints</h3>
-          ${endpoints.length ? `<div class="table-wrap" style="max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="min-width:720px;table-layout:fixed"><thead><tr><th style="width:36%">Endpoint</th><th>Status</th><th>Occurrences</th><th>Avg duration</th><th>Last seen</th></tr></thead><tbody>${endpoints.map(item => `<tr><td style="width:36%;min-width:220px"><code style="white-space:normal;overflow-wrap:anywhere;word-break:normal">${esc(item.method)} ${esc(item.route)}</code></td><td style="min-width:90px">${UI.pill(String(item.status_code), item.status_code >= 500 ? "Down" : "Warning")}</td><td style="min-width:100px">${num(item.occurrences)}</td><td style="min-width:115px">${num(item.average_duration_ms)} ms</td><td style="min-width:110px">${esc(ago(item.last_seen))}</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No errors recorded in the last 7 days.")}
+          ${endpoints.length ? `<div class="table-wrap" style="max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch"><table style="min-width:720px;table-layout:fixed"><thead><tr><th style="width:36%">Endpoint</th><th>Status</th><th>Occurrences</th><th>Avg duration</th><th>Last seen</th></tr></thead><tbody>${endpoints.map(item => `<tr><td style="width:36%;min-width:220px"><code style="white-space:normal;overflow-wrap:anywhere;word-break:normal">${esc(item.method)} ${esc(item.route)}</code></td><td style="min-width:90px">${UI.pill(`HTTP ${item.status_code}`, "Warning")}</td><td style="min-width:100px">${num(item.occurrences)}</td><td style="min-width:115px">${num(item.average_duration_ms)} ms</td><td style="min-width:110px">${esc(ago(item.last_seen))}</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No errors recorded in the last 7 days.")}
           <p class="footnote">This view groups errors by endpoint and status code. It deliberately excludes stack traces, IP addresses and raw error messages.</p>
         </section>
         <p class="footnote">Charts show samples collected during this dashboard session. They reset when the page is reloaded; long-term history requires persistent metrics storage.</p>`;
@@ -118,10 +140,11 @@ Console.register("monitoring", {
       busy = true;
       try {
         GalaxyAdminAPI.clearCache?.();
-        const [health, log, intelligence] = await Promise.all([
+        const [health, log, intelligence, performance] = await Promise.all([
           GalaxyAdminAPI.get("/monitoring/platform-health"),
           GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 }),
-          GalaxyAdminAPI.get("/monitoring/error-intelligence")
+          GalaxyAdminAPI.get("/monitoring/error-intelligence"),
+          GalaxyAdminAPI.get("/monitoring/performance-trends")
         ]);
         if (!el.isConnected) return;
         const apiUp = health.api === "up" || health.api === "ready";
@@ -136,7 +159,7 @@ Console.register("monitoring", {
           errors: value(log.summary?.last_hour)
         });
         if (history.length > maxPoints) history.shift();
-        if (redraw) draw(health, log, intelligence);
+        if (redraw) draw(health, log, intelligence, performance);
       } catch (error) {
         if (!el.isConnected) return;
         if (!history.length) {
