@@ -90,6 +90,12 @@ const Console = (() => {
           permission: "monitoring.read"
         },
         {
+          route: "infrastructure",
+          label: "Infrastructure",
+          icon: "▤",
+          permission: "monitoring.read"
+        },
+        {
           route: "settings",
           label: "Platform settings",
           icon: "⚙",
