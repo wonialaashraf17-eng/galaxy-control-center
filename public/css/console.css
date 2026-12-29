@@ -2810,3 +2810,39 @@ img.doc-view {
   .monitor-system-status { align-items: flex-start; flex-wrap: wrap; }
   .monitor-system-status-meta { width: 100%; justify-content: flex-start; padding-left: 52px; }
 }
+
+
+/* Phase 3: focused live performance workspace. */
+.monitor-performance-live,
+.monitor-performance-history { margin: 0 0 18px; }
+.monitor-performance-live {
+  padding: 16px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+}
+.monitor-performance-live-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px; margin-bottom: 14px;
+}
+.monitor-performance-live-head h3,
+.monitor-performance-history h3 { margin: 0 0 4px; font-size: 14px; }
+.monitor-performance-live-head p,
+.monitor-performance-history > p { margin: 0; font-size: 12px; }
+.monitor-performance-metrics {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+}
+.monitor-performance-metric {
+  min-width: 0; padding: 13px; border: 1px solid var(--border);
+  border-radius: 10px; background: rgba(255,255,255,.02);
+}
+.monitor-performance-metric > span,
+.monitor-performance-metric em { display: block; color: var(--muted); font-size: 11px; font-style: normal; }
+.monitor-performance-metric strong { display: block; margin: 7px 0 4px; font-size: 23px; overflow-wrap: anywhere; }
+.monitor-performance-metric strong small { font-size: 12px; color: var(--muted); }
+.monitor-performance-metric em { font-size: 10.5px; line-height: 1.45; }
+.monitor-performance-history { margin-top: 20px; }
+.monitor-performance-history .monitor-chart-grid { margin-top: 12px; }
+@media (max-width: 760px) { .monitor-performance-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 440px) {
+  .monitor-performance-metrics { grid-template-columns: 1fr; }
+  .monitor-performance-live { padding: 13px; }
+}
