@@ -137,7 +137,7 @@ Console.register("monitoring", {
           </div>
           ${incidents.length ? `<div class="table-wrap"><table><thead><tr><th>Incident</th><th>Severity</th><th>Status</th><th>Occurrences</th><th>First seen</th><th>Last seen / resolved</th></tr></thead><tbody>
             ${incidents.map(item => `<tr><td><strong>${esc(item.title)}</strong><small class="muted">${esc(item.detail)}</small></td><td>${UI.pill(item.severity === "critical" ? "Critical" : "Warning", item.severity === "critical" ? "Down" : "Warning")}</td><td>${UI.pill(item.status === "open" ? "Open" : "Resolved", item.status === "open" ? "Warning" : "Up")}</td><td>${num(item.occurrences)}</td><td>${esc(ago(item.first_seen))}</td><td>${esc(item.status === "resolved" && item.resolved_at ? ago(item.resolved_at) : ago(item.last_seen))}</td></tr>`).join("")}
-          </tbody></table></div>` : UI.empty("No incidents have been recorded yet. New alert events and recoveries will appear here automatically.")}
+          </tbody></table></div>` : UI.empty(incidentsData.unavailable ? "Incident history is temporarily unavailable. The rest of Technical Monitoring is still active; check the API/database logs for the incidents endpoint." : "No incidents have been recorded yet. New alert events and recoveries will appear here automatically.")}
           <p class="footnote">An incident opens when an alert rule first triggers, updates while the condition remains active, and is marked resolved when the condition clears. History is retained in the database.</p>
         </section>
         <section class="panel">
@@ -293,7 +293,7 @@ Console.register("monitoring", {
           GalaxyAdminAPI.get("/monitoring/error-intelligence"),
           GalaxyAdminAPI.get("/monitoring/performance-trends"),
           GalaxyAdminAPI.get("/monitoring/performance-alerts"),
-          GalaxyAdminAPI.get("/monitoring/incidents", { limit: 50 }),
+          GalaxyAdminAPI.get("/monitoring/incidents", { limit: 50 }).catch((error) => ({ incidents: [], summary: {}, unavailable: true, error: error.message })),
           GalaxyAdminAPI.get("/monitoring/push/config")
         ]);
         if (!el.isConnected) return;
