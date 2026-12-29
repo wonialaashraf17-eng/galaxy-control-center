@@ -41,7 +41,7 @@ Console.register("monitoring", {
       return `<section class="panel monitor-chart"><div class="monitor-chart-head"><div><h2>${esc(title)}</h2><p class="muted">${esc(subtitle)}</p></div><div class="monitor-legend">${legend}</div></div>
         <div class="monitor-svg-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)} chart" preserveAspectRatio="none">${grid}${paths}
         <text x="${left}" y="${height-7}" class="monitor-axis">${esc(first)}</text><text x="${width-right}" y="${height-7}" text-anchor="end" class="monitor-axis">${esc(last)}</text></svg></div>
-        <p class="footnote">Latest sample · ${history.length} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : "status (1 = up, 0 = down)"}</p></section>`;
+        <p class="footnote">Latest sample · ${history.length} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : unit === "count" ? "errors recorded" : "status (1 = up, 0 = down)"}</p></section>`;
     }
 
     function draw(health, log, intelligence) {
@@ -91,7 +91,7 @@ Console.register("monitoring", {
           <div class="system-item"><span>Overall status</span>${UI.pill(health.status === "healthy" ? "Healthy" : "Degraded", health.status === "healthy" ? "Up" : "Warning")}</div>
           <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
         <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
-          ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(String(item.status_code), item.status_code >= 500 ? "Down" : "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
+          ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(`HTTP ${item.status_code}`, "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
         <section class="panel"><div class="panel-heading"><div><h2>Error intelligence</h2><p class="muted">Aggregated failure patterns · last 24 hours, with endpoint breakdown over 7 days</p></div></div>
           <div class="stats-grid">
             <article class="stat-card"><span>Total errors · 24h</span><h3>${num(intel.total_24h)}</h3></article>
