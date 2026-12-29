@@ -45,7 +45,7 @@ Console.register("monitoring", {
         <p class="footnote">${labels ? "Historical window" : "Latest sample"} · ${sampleCount} samples · ${unit === "ms" ? "milliseconds" : unit === "MB" ? "megabytes" : unit === "count" ? "errors recorded" : "status (1 = up, 0 = down)"}</p></section>`;
     }
 
-    function draw(health, log, intelligence, performance) {
+    function draw(health, log, intelligence, performance, alertData) {
       const summary = log.summary || {};
       const errors = Array.isArray(log.errors) ? log.errors : [];
       const intel = intelligence.summary || {};
@@ -55,6 +55,8 @@ Console.register("monitoring", {
       const perfHourly = Array.isArray(performance.hourly) ? performance.hourly : [];
       const slowEndpoints = Array.isArray(performance.slowestEndpoints) ? performance.slowestEndpoints : [];
       const comparison = performance.comparison || {};
+      const activeAlerts = Array.isArray(alertData.alerts) ? alertData.alerts : [];
+      const alertMetrics = alertData.metrics || {};
       const apiUp = health.api === "up" || health.api === "ready";
       const dbUp = health.database === "connected" || health.database === "up" || health.database === "ready";
       const cards = [
@@ -97,6 +99,16 @@ Console.register("monitoring", {
           <div class="system-item"><span>Connection pool</span><strong>${num(health.pool?.idle)} idle · ${num(health.pool?.waiting)} waiting</strong></div></section>
         <section class="panel"><div class="panel-heading"><div><h2>Recent server errors</h2><p class="muted">${num(summary.last_hour)} in the last hour · ${num(summary.last_24h)} in 24 hours</p></div></div>
           ${errors.length ? `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Duration</th></tr></thead><tbody>${errors.map(item => `<tr><td>${esc(ago(item.created_at))}</td><td>${UI.pill(`HTTP ${item.status_code}`, "Warning")}</td><td><code>${esc(item.method)} ${esc(item.route)}</code><small class="muted">${esc(item.request_id)}</small></td><td>${esc(item.message)}</td><td>${num(item.duration_ms)} ms</td></tr>`).join("")}</tbody></table></div>` : UI.empty("No server errors recorded.")}</section>
+        <section class="panel"><div class="panel-heading"><div><h2>Automated performance alerts</h2><p class="muted">Rule-based checks · rolling 15-minute window · refreshed every 30 seconds</p></div>${UI.pill(activeAlerts.length ? `${activeAlerts.length} active` : "All clear", activeAlerts.some(item => item.severity === "critical") ? "Down" : activeAlerts.length ? "Warning" : "Up")}</div>
+          <div class="stats-grid">
+            <article class="stat-card"><span>Errors · 15m</span><h3>${num(alertMetrics.errors15m)}</h3></article>
+            <article class="stat-card"><span>HTTP 5xx · 15m</span><h3>${num(alertMetrics.serverErrors15m)}</h3></article>
+            <article class="stat-card"><span>Slow requests · 15m</span><h3>${num(alertMetrics.slowRequests15m)}</h3><small class="muted">At least 5,000 ms</small></article>
+            <article class="stat-card"><span>Longest request · 15m</span><h3>${num(alertMetrics.maxDurationMs15m)} ms</h3></article>
+          </div>
+          ${activeAlerts.length ? `<div class="alert-list">${activeAlerts.map(item => `<article class="system-item" style="align-items:flex-start;gap:12px"><div style="min-width:0;flex:1"><strong>${esc(item.title)}</strong><p class="muted">${esc(item.detail)}</p></div>${UI.pill(item.severity === "critical" ? "Critical" : "Warning", item.severity === "critical" ? "Down" : "Warning")}</article>`).join("")}</div>` : UI.empty("No alert rules are currently triggered. Monitoring checks continue automatically.")}
+          <p class="footnote">Rules: 5+ HTTP 5xx errors in 15 minutes; 3+ failed requests lasting at least 5 seconds; any failed request at least 30 seconds; or an error count at least twice the previous 15-minute window (minimum 5 current errors). Alerts are visible in this dashboard; outbound email/SMS/push delivery is not configured.</p>
+        </section>
         <section class="panel"><div class="panel-heading"><div><h2>Performance trends</h2><p class="muted">Response times recorded with failed requests · 24-hour view</p></div></div>
           <div class="stats-grid">
             <article class="stat-card"><span>Recorded failures · 24h</span><h3>${num(perf.recorded_failures_24h)}</h3></article>
@@ -140,11 +152,12 @@ Console.register("monitoring", {
       busy = true;
       try {
         GalaxyAdminAPI.clearCache?.();
-        const [health, log, intelligence, performance] = await Promise.all([
+        const [health, log, intelligence, performance, alertData] = await Promise.all([
           GalaxyAdminAPI.get("/monitoring/platform-health"),
           GalaxyAdminAPI.get("/monitoring/errors", { page: 1, limit: 30 }),
           GalaxyAdminAPI.get("/monitoring/error-intelligence"),
-          GalaxyAdminAPI.get("/monitoring/performance-trends")
+          GalaxyAdminAPI.get("/monitoring/performance-trends"),
+          GalaxyAdminAPI.get("/monitoring/performance-alerts")
         ]);
         if (!el.isConnected) return;
         const apiUp = health.api === "up" || health.api === "ready";
@@ -159,7 +172,7 @@ Console.register("monitoring", {
           errors: value(log.summary?.last_hour)
         });
         if (history.length > maxPoints) history.shift();
-        if (redraw) draw(health, log, intelligence, performance);
+        if (redraw) draw(health, log, intelligence, performance, alertData);
       } catch (error) {
         if (!el.isConnected) return;
         if (!history.length) {
