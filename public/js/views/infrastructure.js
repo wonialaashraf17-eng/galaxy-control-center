@@ -21,7 +21,7 @@ Console.register("infrastructure", {
     const max = Math.max(1, ...history.map(x => Number(x.avg_latency_ms || 0)));
     const backupRuns = Array.isArray(backups.events) ? backups.events : [];
     const backupRows = backupRuns.length
-      ? '<div class="table-wrap"><table><thead><tr><th>Run</th><th>Status</th><th>Artifact</th><th>Completed</th><th>Workflow</th></tr></thead><tbody>' +
+      ? '<div class="table-wrap"><table><thead><tr><th>Run</th><th>Status</th><th>Artifact</th><th>Artifact check</th><th>Size</th><th>Completed</th><th>Workflow</th></tr></thead><tbody>' +
         backupRuns.map(x => '<tr><td>#' + Number(x.run_number || 0) + '</td><td>' + esc(x.status) + '</td><td>' + esc(x.artifact_name || '—') + '</td><td>' + esc(x.completed_at ? new Date(x.completed_at).toLocaleString() : '—') + '</td><td>' + (x.run_url ? '<a href="' + esc(x.run_url) + '" target="_blank" rel="noopener noreferrer">Open run</a>' : '—') + '</td></tr>').join('') +
         '</tbody></table></div>'
       : '<p class="muted">No backup runs have been reported yet. Run the encrypted backup workflow after setup.</p>';
