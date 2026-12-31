@@ -34,6 +34,12 @@ const Console = (() => {
           permission: "analytics.read"
         },
         {
+          route: "monetization",
+          label: "Video Monetization",
+          icon: "$",
+          permission: "finance.read"
+        },
+        {
           route: "active-users",
           label: "Active Users",
           icon: "●",
