@@ -28,6 +28,18 @@ const Console = (() => {
           permission: "users.read"
         },
         {
+          route: "social",
+          label: "Social Ecosystem",
+          icon: "◎",
+          permission: "moderation.read"
+        },
+        {
+          route: "global",
+          label: "Global Platform",
+          icon: "◎",
+          permission: "settings.read"
+        },
+        {
           route: "analytics",
           label: "Analytics Centre",
           icon: "▥",
